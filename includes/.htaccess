@@ -1,0 +1,6 @@
+# Direct web access to this folder is never required.
+Require all denied
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+</IfModule>

@@ -1,0 +1,2 @@
+# Keeps storage/uploads/ in the repository. Uploaded files are not tracked.
+# This directory must be writable by PHP on the server (0755 is usually enough).

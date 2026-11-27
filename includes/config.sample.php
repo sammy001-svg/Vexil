@@ -1,0 +1,120 @@
+<?php
+/**
+ * VEXIL - configuration TEMPLATE
+ * ===========================================================================
+ *   1. Copy this file to  includes/config.php
+ *   2. Fill in the values below
+ *   3. Never commit includes/config.php - it is in .gitignore for a reason
+ * ===========================================================================
+ *
+ * Tip: on cPanel your database name and user are usually prefixed with your
+ * account name, e.g. "cpanelusr_vexil" and "cpanelusr_vexiluser".
+ */
+
+// ---------------------------------------------------------------------------
+// 1. DATABASE  (cPanel > MySQL Databases)
+// ---------------------------------------------------------------------------
+define('DB_HOST', 'localhost');
+define('DB_NAME', 'vexil');
+define('DB_USER', 'root');
+define('DB_PASS', '');
+define('DB_PORT', 3306);
+
+// ---------------------------------------------------------------------------
+// 2. SITE
+// ---------------------------------------------------------------------------
+define('APP_NAME',       'Vexil');
+define('APP_LEGAL_NAME', 'Vexil Reproductive Services, Inc.');
+
+/**
+ * Public base URL with no trailing slash, e.g. 'https://vexil.com'.
+ * Leave it empty to auto-detect, which works on cPanel and on a local
+ * XAMPP/WAMP install without any change.
+ */
+define('APP_URL', '');
+
+define('APP_TIMEZONE',        'America/New_York'); // company timezone (USA)
+define('COLLECTION_TIMEZONE', 'Africa/Nairobi');   // collection suite timezone
+
+define('CURRENCY',        'USD');
+define('CURRENCY_SYMBOL', '$');
+
+// ---------------------------------------------------------------------------
+// 3. MAIL
+// ---------------------------------------------------------------------------
+/**
+ * MAIL_TRANSPORT options:
+ *   'mail' - PHP mail(). The right choice on almost every cPanel host.
+ *   'smtp' - authenticated SMTP using the SMTP_* values below.
+ *   'log'  - do not send anything, only record it. Use while developing.
+ *
+ * Use 'log' locally (a Windows dev machine has no mail server and every send
+ * stalls for seconds); switch to 'mail' on cPanel.
+ */
+define('MAIL_TRANSPORT', 'log');
+
+define('MAIL_FROM',      'no-reply@example.com');
+define('MAIL_FROM_NAME', 'Vexil Donor Services');
+define('MAIL_REPLY_TO',  'donors@example.com');
+define('MAIL_BCC_ADMIN', '');   // optional: copy every outgoing mail here
+
+define('SMTP_HOST',   'mail.example.com');
+define('SMTP_PORT',   587);
+define('SMTP_USER',   '');
+define('SMTP_PASS',   '');      // SECRET
+define('SMTP_SECURE', 'tls');   // 'tls', 'ssl' or 'none'
+
+// ---------------------------------------------------------------------------
+// 4. SMS  (Shanfix SMS)
+// ---------------------------------------------------------------------------
+/**
+ * SMS_DRIVER options:
+ *   shanfix - POST to the Shanfix SMS endpoint below
+ *   log     - record only, send nothing (development)
+ */
+define('SMS_ENABLED', true);
+define('SMS_DRIVER',  'log');           // 'shanfix' once the URL below is set
+
+define('SHANFIX_SMS_URL',      '');     // e.g. https://sms.example.co.ke/api/v1/send
+define('SHANFIX_SMS_KEY',      '');     // SECRET - your Shanfix SMS API key
+define('SHANFIX_SMS_SENDER',   'VEXIL');// approved alphanumeric sender id
+define('SHANFIX_SMS_USERNAME', '');     // only if your Shanfix install expects one
+
+// ---------------------------------------------------------------------------
+// 5. M-PESA  (Safaricom Daraja - STK Push / Lipa na M-Pesa Online)
+// ---------------------------------------------------------------------------
+/**
+ * MPESA_CALLBACK_URL must be a PUBLIC HTTPS address Safaricom can reach.
+ * It will not deliver to localhost, to plain HTTP, or to a self-signed
+ * certificate. Leave it empty to use <your site>/mpesa-callback.php, and
+ * whitelist that exact URL in the Daraja portal.
+ */
+define('MPESA_ENABLED',         true);
+define('MPESA_ENV',             'sandbox');  // 'production' or 'sandbox'
+
+define('MPESA_CONSUMER_KEY',    '');    // SECRET
+define('MPESA_CONSUMER_SECRET', '');    // SECRET
+define('MPESA_SHORTCODE',       '');    // your paybill or till number
+define('MPESA_PASSKEY',         '');    // SECRET - Lipa na M-Pesa Online passkey
+define('MPESA_TYPE',            'paybill'); // 'paybill' or 'till'
+define('MPESA_PARTY_B',         '');    // only for a till: head office store number
+define('MPESA_CALLBACK_URL',    '');    // leave empty to auto-detect
+
+// ---------------------------------------------------------------------------
+// 6. SECURITY / BEHAVIOUR
+// ---------------------------------------------------------------------------
+define('DEBUG', false);                // true only while developing
+define('SESSION_NAME', 'VEXILSESSID');
+define('LOGIN_MAX_ATTEMPTS', 6);       // per IP
+define('LOGIN_LOCKOUT_MINUTES', 15);
+define('PASSWORD_MIN_LENGTH', 8);
+define('RESET_TOKEN_HOURS', 2);
+define('MIN_DONOR_AGE', 18);
+define('MAX_DONOR_AGE', 45);
+
+// ---------------------------------------------------------------------------
+// Paths - do not edit below this line
+// ---------------------------------------------------------------------------
+define('BASE_PATH',    dirname(__DIR__));
+define('INCLUDE_PATH', BASE_PATH . '/includes');
+define('STORAGE_PATH', BASE_PATH . '/storage');

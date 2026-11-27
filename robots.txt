@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /account/
+Disallow: /includes/
+Disallow: /storage/
+Disallow: /sql/
+Disallow: /install.php
+Allow: /
+
+Sitemap: /sitemap.php

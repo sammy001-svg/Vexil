@@ -1,0 +1,79 @@
+# ===========================================================================
+#  VEXIL - Apache configuration for cPanel shared hosting
+# ===========================================================================
+
+# --- Default document -------------------------------------------------------
+DirectoryIndex index.php index.html
+
+# --- No directory listings --------------------------------------------------
+Options -Indexes
+
+# --- Character set ----------------------------------------------------------
+AddDefaultCharset UTF-8
+
+# --- Custom error pages -----------------------------------------------------
+ErrorDocument 403 /404.php
+ErrorDocument 404 /404.php
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Force HTTPS once your SSL certificate is active in cPanel.
+  # Remove the leading "#" on the next two lines to switch it on.
+  # RewriteCond %{HTTPS} !=on
+  # RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
+
+  # Block access to sensitive folders outright.
+  RewriteRule ^(includes|sql|storage)/ - [F,L]
+
+  # Allow /account/ and /admin/ to resolve to their index.php.
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^(account|admin)$ /$1/ [R=301,L]
+</IfModule>
+
+# --- Protect configuration and data files -----------------------------------
+<FilesMatch "\.(sql|log|md|json|lock|ini|sh|bak|old|orig)$">
+  Require all denied
+</FilesMatch>
+
+<Files "config.php">
+  Require all denied
+</Files>
+
+# --- Security headers -------------------------------------------------------
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+  # Enable after HTTPS is confirmed working:
+  # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+</IfModule>
+
+# --- Compression ------------------------------------------------------------
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript
+  AddOutputFilterByType DEFLATE application/javascript application/json
+  AddOutputFilterByType DEFLATE image/svg+xml
+</IfModule>
+
+# --- Browser caching for static assets --------------------------------------
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css              "access plus 1 month"
+  ExpiresByType application/javascript "access plus 1 month"
+  ExpiresByType image/svg+xml          "access plus 6 months"
+  ExpiresByType image/jpeg             "access plus 6 months"
+  ExpiresByType image/png              "access plus 6 months"
+  ExpiresByType image/webp             "access plus 6 months"
+  ExpiresByType font/woff2             "access plus 1 year"
+</IfModule>
+
+# --- PHP settings (ignored silently if not permitted) -----------------------
+<IfModule mod_php.c>
+  php_flag  display_errors        Off
+  php_value upload_max_filesize   8M
+  php_value post_max_size         10M
+  php_value max_execution_time    60
+  php_flag  session.cookie_httponly On
+</IfModule>

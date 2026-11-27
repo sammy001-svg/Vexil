@@ -1,0 +1,103 @@
+<?php
+/**
+ * VEXIL - public page header.
+ * Set $pageTitle, $pageDescription and optionally $bodyClass before including.
+ */
+if (!defined('BASE_PATH')) {
+    require_once __DIR__ . '/bootstrap.php';
+}
+
+$pageTitle       = isset($pageTitle) ? $pageTitle : setting('site_name', APP_NAME);
+$pageDescription = isset($pageDescription) ? $pageDescription
+    : 'Vexil runs compensated sperm donor programmes for men in the United States and Kenya. '
+    . 'Compare donor categories, see what each pays, and apply online.';
+$bodyClass       = isset($bodyClass) ? $bodyClass : '';
+$siteName        = setting('site_name', APP_NAME);
+$me              = current_user();
+?><!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= e($pageTitle) ?> | <?= e($siteName) ?></title>
+<meta name="description" content="<?= e($pageDescription) ?>">
+<meta name="theme-color" content="#0C2B3E">
+<meta name="robots" content="index, follow">
+<meta property="og:site_name" content="<?= e($siteName) ?>">
+<meta property="og:title" content="<?= e($pageTitle) ?>">
+<meta property="og:description" content="<?= e($pageDescription) ?>">
+<meta property="og:type" content="website">
+<meta property="og:url" content="<?= e(url(current_page())) ?>">
+<link rel="icon" href="<?= e(asset('img/logo.svg')) ?>" type="image/svg+xml">
+<link rel="apple-touch-icon" href="<?= e(asset('img/logo.svg')) ?>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;750&display=swap">
+<link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>">
+</head>
+<body<?= $bodyClass !== '' ? ' class="' . e($bodyClass) . '"' : '' ?>>
+<a class="skip-link" href="#main">Skip to main content</a>
+
+<!-- Utility strip: both national presences -->
+<div class="topbar">
+  <div class="wrap">
+    <div class="topbar__set">
+      <span class="topbar__item flagpair" title="United States and Kenya">
+        <img class="flag" src="<?= e(asset('img/flags/us.svg')) ?>" alt="Flag of the United States" width="26" height="17">
+        <span class="flagpair__sep">&middot;</span>
+        <img class="flag" src="<?= e(asset('img/flags/ke.svg')) ?>" alt="Flag of Kenya" width="26" height="17">
+        <span class="flagpair__label">USA &amp; Kenya</span>
+      </span>
+      <span class="topbar__item">Collection suite: <?= e(setting('collection_city', 'Nairobi')) ?>, <?= e(setting('collection_country', 'Kenya')) ?></span>
+    </div>
+    <div class="topbar__set">
+      <a class="topbar__item" href="tel:<?= e(preg_replace('/[^0-9+]/', '', setting('contact_phone_us', ''))) ?>">
+        <?= e(setting('contact_phone_us', '')) ?>
+      </a>
+      <a class="topbar__item" href="mailto:<?= e(setting('contact_email', 'donors@vexil.com')) ?>">
+        <?= e(setting('contact_email', 'donors@vexil.com')) ?>
+      </a>
+    </div>
+  </div>
+</div>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="<?= e(url('index.php')) ?>">
+      <img class="brand__mark" src="<?= e(asset('img/logo.svg')) ?>" alt="" width="38" height="38">
+      <span class="brand__text">
+        <span class="brand__name"><?= e($siteName) ?></span>
+        <span class="brand__sub">Donor Programmes</span>
+      </span>
+    </a>
+
+    <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false"
+            aria-controls="primary-nav" aria-label="Open the main menu"><span></span></button>
+
+    <nav class="nav" id="primary-nav" aria-label="Main">
+      <a href="<?= e(url('index.php')) ?>"<?= nav_active('index.php') ?>>Home</a>
+      <a href="<?= e(url('categories.php')) ?>"<?= nav_active('categories.php') ?>>Donor Categories</a>
+      <a href="<?= e(url('how-it-works.php')) ?>"<?= nav_active('how-it-works.php') ?>>How It Works</a>
+      <a href="<?= e(url('eligibility.php')) ?>"<?= nav_active('eligibility.php') ?>>Eligibility</a>
+      <a href="<?= e(url('about.php')) ?>"<?= nav_active('about.php') ?>>About</a>
+      <a href="<?= e(url('faq.php')) ?>"<?= nav_active('faq.php') ?>>FAQ</a>
+      <a href="<?= e(url('contact.php')) ?>"<?= nav_active('contact.php') ?>>Contact</a>
+    </nav>
+
+    <div class="header-actions">
+      <?php if ($me): ?>
+        <a class="btn btn--ghost btn--sm" href="<?= e(url('account/')) ?>">My Dashboard</a>
+        <?php if (is_admin()): ?>
+          <a class="btn btn--navy btn--sm" href="<?= e(url('admin/')) ?>">Admin</a>
+        <?php else: ?>
+          <a class="btn btn--outline btn--sm" href="<?= e(url('logout.php')) ?>">Sign out</a>
+        <?php endif; ?>
+      <?php else: ?>
+        <a class="btn btn--ghost btn--sm" href="<?= e(url('login.php')) ?>">Sign in</a>
+        <a class="btn btn--sm" href="<?= e(url('register.php')) ?>">Become a Donor</a>
+      <?php endif; ?>
+    </div>
+  </div>
+</header>
+
+<main id="main">

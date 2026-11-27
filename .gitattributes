@@ -1,0 +1,29 @@
+# ===========================================================================
+#  VEXIL - line endings and diff behaviour
+#  Authored on Windows, deployed to Linux cPanel: everything textual is
+#  normalised to LF in the repository so the server never sees CRLF.
+# ===========================================================================
+
+* text=auto eol=lf
+
+*.php  text eol=lf
+*.css  text eol=lf
+*.js   text eol=lf
+*.sql  text eol=lf
+*.md   text eol=lf
+*.svg  text eol=lf
+*.txt  text eol=lf
+*.htaccess text eol=lf
+
+# Binary assets - never touched, never diffed as text.
+*.jpg  binary
+*.jpeg binary
+*.png  binary
+*.webp binary
+*.ico  binary
+*.pdf  binary
+*.woff  binary
+*.woff2 binary
+
+# Keep generated SQL out of language statistics on GitHub.
+sql/* linguist-detectable=false

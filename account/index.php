@@ -1,0 +1,359 @@
+<?php
+require_once __DIR__ . '/../includes/bootstrap.php';
+require_login();
+
+$me        = current_user();
+$pageTitle = 'My Account';
+
+$app        = application_latest($me['id']);
+$cat        = $me['category_id'] ? category_find($me['category_id']) : null;
+$bal        = balances($me['id']);
+$next       = appointment_next($me['id']);
+$sessions   = appointments_for_user($me['id'], 4);
+$notes      = notifications_recent($me['id'], 5);
+$isFirst    = !empty($_SESSION['is_first_login']);
+$showPrompt = can_apply($me) && (!$app || in_array($app['status'], array('rejected', 'withdrawn'), true));
+$categories = categories_active();
+
+$completed = (int) scalar('SELECT COUNT(*) FROM appointments WHERE user_id = ? AND status = "completed"',
+    array($me['id']), 0);
+
+// --- Where this donor stands -----------------------------------------------
+$appStatus  = $app ? $app['status'] : null;
+$feePayment = $app ? payment_for_application($app['id']) : null;
+$feeDue     = $appStatus === 'awaiting_payment';
+$feePaid    = $feePayment && $feePayment['status'] === 'paid';
+$hasFee     = $feePayment !== null || ($app && (int) $app['fee_kes'] > 0);
+$inReview   = in_array($appStatus, array('pending', 'under_review'), true);
+$approved   = $appStatus === 'approved';
+
+// The prompt is shown once per sign-in; clear the flag after rendering.
+unset($_SESSION['is_first_login']);
+
+// --- Progress stepper -------------------------------------------------------
+$steps = array();
+$steps[] = array('label' => 'Account created', 'meta' => fmt_date($me['created_at']), 'state' => 'done');
+
+$steps[] = array(
+    'label' => 'Application sent',
+    'meta'  => $app ? $app['reference'] : 'Not started',
+    'state' => $app ? 'done' : ($showPrompt ? 'current' : 'todo'),
+);
+
+if ($hasFee) {
+    $steps[] = array(
+        'label' => 'Registration fee',
+        'meta'  => $feePaid ? 'Paid' : ($feePayment ? kes($feePayment['amount_kes']) . ' due' : 'Due'),
+        'state' => $feePaid ? 'done' : ($feeDue ? 'current' : 'todo'),
+    );
+}
+
+$steps[] = array(
+    'label' => 'Clinical review',
+    'meta'  => $approved ? 'Approved'
+             : ($appStatus === 'rejected' ? 'Not approved'
+             : ($inReview ? '3-5 business days' : 'Waiting')),
+    'state' => ($approved || $appStatus === 'rejected') ? 'done' : ($inReview ? 'current' : 'todo'),
+);
+
+$steps[] = array(
+    'label' => 'Collection booked',
+    'meta'  => $next ? fmt_date($next['session_date']) : ($approved ? 'Being scheduled' : 'Not yet'),
+    'state' => $next ? 'done' : ($approved ? 'current' : 'todo'),
+);
+
+$steps[] = array(
+    'label' => 'Paid',
+    'meta'  => $bal['paid'] > 0 ? money($bal['paid']) : ($completed > 0 ? 'Ready to withdraw' : 'Not yet'),
+    'state' => $bal['paid'] > 0 ? 'done' : ($completed > 0 ? 'current' : 'todo'),
+);
+
+$phead = array(
+    'title' => 'Welcome back, ' . explode(' ', $me['full_name'])[0],
+    'sub'   => 'Your donor reference is <code class="mono">' . e(donor_ref($me)) . '</code>'
+             . ' &middot; member since ' . e(fmt_date($me['created_at'], 'F Y')),
+    'meta'  => array_filter(array(
+        $cat ? '<span class="chip">' . e($cat['name']) . ' &middot; '
+             . e(money($cat['price_cents'])) . ' per collection</span>' : '',
+        $me['last_login_at'] ? '<span class="chip">Last signed in '
+             . e(fmt_date($me['last_login_at'], 'j M, g:i A')) . '</span>' : '',
+    )),
+);
+
+require_once __DIR__ . '/../includes/header.php';
+?>
+
+<section class="portal">
+  <div class="wrap">
+    <div class="portal-grid">
+      <?php require __DIR__ . '/../includes/account-nav.php'; ?>
+
+      <div>
+        <?php require __DIR__ . '/../includes/account-head.php'; ?>
+
+        <div class="alert-stack"><?php render_flashes(); ?></div>
+
+        <?php /* ============================================ next action === */ ?>
+        <?php if ($feeDue): ?>
+          <div class="next-action next-action--warn">
+            <div class="next-action__icon"><?= icon('card', 22) ?></div>
+            <div class="next-action__body">
+              <div class="next-action__title">Your registration fee is outstanding</div>
+              <p class="next-action__text">
+                Your <?= e($app['category_name']) ?> application is saved but has not reached our
+                clinical team. It is released for review the moment your one-off fee of
+                <strong><?= e(kes($feePayment ? $feePayment['amount_kes'] : $app['fee_kes'])) ?></strong>
+                is received.
+              </p>
+            </div>
+            <a class="btn" href="<?= e(url('account/payment.php'
+                . ($feePayment ? '?ref=' . urlencode($feePayment['reference']) : ''))) ?>">
+              Pay by M-Pesa
+            </a>
+          </div>
+
+        <?php elseif ($showPrompt): ?>
+          <div class="next-action">
+            <div class="next-action__icon"><?= icon('doc', 22) ?></div>
+            <div class="next-action__body">
+              <div class="next-action__title">
+                <?= $app && $app['status'] === 'rejected'
+                      ? 'You can apply again'
+                      : ($isFirst ? 'One step to go: apply to become a donor'
+                                  : 'Apply to become a Vexil donor') ?>
+              </div>
+              <p class="next-action__text">
+                Your account is active but you are not enrolled in a programme yet. Choose a
+                package and complete the health questionnaire &mdash; it takes about five minutes.
+              </p>
+            </div>
+            <a class="btn" href="<?= e(url('account/apply.php')) ?>">Start my application</a>
+          </div>
+
+        <?php elseif ($inReview): ?>
+          <div class="next-action">
+            <div class="next-action__icon"><?= icon('clock', 22) ?></div>
+            <div class="next-action__body">
+              <div class="next-action__title">Your application is with our clinical team</div>
+              <p class="next-action__text">
+                Reference <code class="mono"><?= e($app['reference']) ?></code> for the
+                <?= e($app['category_name']) ?> programme, submitted
+                <?= e(fmt_date($app['created_at'])) ?>. Decisions normally take three to five
+                business days and we will email you either way.
+              </p>
+            </div>
+            <a class="btn btn--outline" href="<?= e(url('account/application.php')) ?>">View application</a>
+          </div>
+
+        <?php elseif ($next): ?>
+          <?php $days = days_until($next['session_date']); ?>
+          <div class="next-action next-action--ok">
+            <div class="next-action__icon"><?= icon('calendar', 22) ?></div>
+            <div class="next-action__body">
+              <div class="next-action__title">
+                <?php if ($days > 1): ?>Your next collection is in <?= (int) $days ?> days
+                <?php elseif ($days === 1): ?>Your next collection is tomorrow
+                <?php else: ?>Your collection is today<?php endif; ?>
+              </div>
+              <p class="next-action__text">
+                <?= e(fmt_date_long($next['session_date'])) ?> at
+                <?= e(fmt_time($next['session_time'])) ?> EAT &middot;
+                <?= e($next['facility']) ?>, <?= e($next['city']) ?>
+              </p>
+            </div>
+            <a class="btn btn--sm btn--ghost" href="<?= e(url('account/calendar.php?id=' . (int) $next['id'])) ?>">
+              <?= icon('download', 15) ?> Add to calendar
+            </a>
+            <a class="btn btn--sm" href="<?= e(url('account/sessions.php')) ?>">Session details</a>
+          </div>
+
+        <?php elseif ($approved): ?>
+          <div class="next-action">
+            <div class="next-action__icon"><?= icon('clock', 22) ?></div>
+            <div class="next-action__body">
+              <div class="next-action__title">Waiting on your next collection date</div>
+              <p class="next-action__text">
+                You are enrolled in the <?= e($cat ? $cat['name'] : 'donor') ?> programme. Your
+                coordinator assigns dates in advance and you will get an email and an SMS as soon
+                as yours is set.
+              </p>
+            </div>
+          </div>
+
+        <?php elseif ($appStatus === 'rejected'): ?>
+          <div class="next-action next-action--warn">
+            <div class="next-action__icon"><?= icon('alert', 22) ?></div>
+            <div class="next-action__body">
+              <div class="next-action__title">Your application was not approved</div>
+              <p class="next-action__text">
+                The reason is on your application page. Many declines are specific to one
+                package rather than the whole programme &mdash; you may apply to a different
+                one straight away.
+              </p>
+            </div>
+            <a class="btn btn--outline" href="<?= e(url('account/application.php')) ?>">See the reason</a>
+          </div>
+        <?php endif; ?>
+
+        <?php /* ================================================ stepper === */ ?>
+        <div class="panel mb-2">
+          <div class="panel__head">
+            <h2>Your progress</h2>
+            <span class="muted" style="font-size:.85rem">
+              <?php
+              $doneCount = 0;
+              foreach ($steps as $s) { if ($s['state'] === 'done') { $doneCount++; } }
+              echo $doneCount . ' of ' . count($steps) . ' complete';
+              ?>
+            </span>
+          </div>
+          <div class="panel__body">
+            <div class="stepper">
+              <?php foreach ($steps as $i => $s): ?>
+                <div class="stepper__step<?= $s['state'] === 'done' ? ' is-done' : ($s['state'] === 'current' ? ' is-current' : '') ?>">
+                  <div class="stepper__dot">
+                    <?= $s['state'] === 'done' ? icon('check', 14) : ($i + 1) ?>
+                  </div>
+                  <div class="stepper__label"><?= e($s['label']) ?></div>
+                  <div class="stepper__meta"><?= e($s['meta']) ?></div>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          </div>
+        </div>
+
+        <?php /* =============================================== balances === */ ?>
+        <?php if ($approved || $bal['entries'] > 0): ?>
+          <div class="balances">
+            <div class="balance balance--pending">
+              <span class="balance__label">Pending</span>
+              <span class="balance__value"><?= e(money($bal['pending'])) ?></span>
+              <span class="balance__note">Booked, not yet collected</span>
+            </div>
+            <div class="balance balance--available">
+              <span class="balance__label">Available</span>
+              <span class="balance__value"><?= e(money($bal['available'])) ?></span>
+              <span class="balance__note">Ready to withdraw</span>
+            </div>
+            <div class="balance balance--paid">
+              <span class="balance__label">Paid out</span>
+              <span class="balance__value"><?= e(money($bal['paid'])) ?></span>
+              <span class="balance__note"><?= $completed ?> completed session<?= $completed === 1 ? '' : 's' ?></span>
+            </div>
+            <div class="balance balance--lifetime">
+              <span class="balance__label">Lifetime</span>
+              <span class="balance__value"><?= e(money($bal['lifetime'])) ?></span>
+              <span class="balance__note">Earned to date</span>
+            </div>
+          </div>
+
+          <?php if ($bal['available'] > 0): ?>
+            <div class="btn-row mb-2" style="margin-top:-.6rem">
+              <a class="btn btn--sm" href="<?= e(url('account/wallet.php')) ?>">
+                <?= icon('money', 15) ?> Withdraw <?= e(money($bal['available'])) ?>
+              </a>
+              <a class="btn btn--ghost btn--sm" href="<?= e(url('account/statement.php')) ?>">
+                <?= icon('print', 15) ?> Print statement
+              </a>
+            </div>
+          <?php endif; ?>
+        <?php endif; ?>
+
+        <?php /* ========================================== apply options === */ ?>
+        <?php if ($showPrompt): ?>
+          <div class="panel mb-2">
+            <div class="panel__head">
+              <h2>Choose a package</h2>
+              <a href="<?= e(url('categories.php')) ?>" style="font-size:.85rem">Compare all <?= count($categories) ?></a>
+            </div>
+            <div class="panel__body">
+              <div class="grid grid--3">
+                <?php foreach (array_slice($categories, 0, 3) as $c): ?>
+                  <div class="card card--alt" style="padding:1.1rem">
+                    <div style="font-weight:650;color:var(--ink);font-size:.95rem"><?= e($c['name']) ?></div>
+                    <div style="font-size:1.5rem;font-weight:750;color:var(--navy);line-height:1.3">
+                      <?= e(money_short($c['price_cents'])) ?>
+                    </div>
+                    <div class="muted" style="font-size:.78rem">per approved collection</div>
+                    <?php $cFee = category_fee_kes($c); ?>
+                    <?php if (setting('fee_required', '1') === '1' && $cFee > 0): ?>
+                      <div class="muted" style="font-size:.78rem;margin-top:.4rem">
+                        <?= e(kes($cFee)) ?> one-off registration fee
+                      </div>
+                    <?php endif; ?>
+                    <a class="btn btn--outline btn--sm btn--block mt-1"
+                       href="<?= e(url('account/apply.php')) ?>">Apply</a>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+            </div>
+          </div>
+        <?php endif; ?>
+
+        <?php /* ================================== activity and sessions === */ ?>
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:1.4rem;align-items:start">
+
+          <div class="panel">
+            <div class="panel__head">
+              <h2>Recent activity</h2>
+              <a href="<?= e(url('account/notifications.php')) ?>" style="font-size:.85rem">See all</a>
+            </div>
+            <?php if ($notes): ?>
+              <ul class="notes">
+                <?php foreach ($notes as $n): ?>
+                  <li class="<?= (int) $n['is_read'] ? '' : 'is-unread' ?>">
+                    <span class="notes__dot" aria-hidden="true"></span>
+                    <div>
+                      <div class="notes__title"><?= e($n['title']) ?></div>
+                      <?php if ($n['body']): ?><div class="notes__body"><?= e($n['body']) ?></div><?php endif; ?>
+                      <div class="notes__time"><?= e(fmt_date($n['created_at'], 'j M Y, g:i A')) ?></div>
+                    </div>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            <?php else: ?>
+              <div class="empty">
+                <div class="empty__icon"><?= icon('bell', 22) ?></div>
+                <h3>Nothing yet</h3>
+                <p>Updates about your application, dates and payments appear here.</p>
+              </div>
+            <?php endif; ?>
+          </div>
+
+          <div class="panel">
+            <div class="panel__head">
+              <h2>Collection sessions</h2>
+              <a href="<?= e(url('account/sessions.php')) ?>" style="font-size:.85rem">See all</a>
+            </div>
+            <?php if ($sessions): ?>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead><tr><th>Date</th><th>Status</th><th class="num">Amount</th></tr></thead>
+                  <tbody>
+                    <?php foreach ($sessions as $s): ?>
+                      <tr>
+                        <td><span class="table__primary"><?= e(fmt_date($s['session_date'])) ?></span>
+                            <span class="table__sub"><?= e($s['city']) ?></span></td>
+                        <td><?= badge($s['status']) ?></td>
+                        <td class="num"><?= $s['amount_cents'] !== null ? e(money($s['amount_cents'])) : '&mdash;' ?></td>
+                      </tr>
+                    <?php endforeach; ?>
+                  </tbody>
+                </table>
+              </div>
+            <?php else: ?>
+              <div class="empty">
+                <div class="empty__icon"><?= icon('calendar', 22) ?></div>
+                <h3>No sessions yet</h3>
+                <p>Your coordinator books your first collection once your application is approved.</p>
+              </div>
+            <?php endif; ?>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -1,0 +1,52 @@
+# ===========================================================================
+#  VEXIL - files that must never reach the repository
+# ===========================================================================
+
+# --- Secrets ---------------------------------------------------------------
+# config.php holds the database password, the Shanfix SMS API key and the
+# M-Pesa consumer secret and passkey. It is deliberately NOT tracked.
+# Copy includes/config.sample.php to includes/config.php on each machine
+# and on the server, and fill it in there.
+includes/config.php
+includes/config.local.php
+.env
+.env.*
+
+# --- Runtime data ----------------------------------------------------------
+# Logs contain donor email addresses, phone numbers and raw M-Pesa callbacks.
+storage/logs/*
+!storage/logs/.gitkeep
+storage/uploads/*
+!storage/uploads/.gitkeep
+
+# Cached Safaricom OAuth token - a live credential.
+storage/mpesa_token.json
+
+# --- Local development -----------------------------------------------------
+_testrouter.php
+_imgsheet.php
+_probe.php
+*.pid
+
+# --- Editors and operating systems -----------------------------------------
+.vscode/
+.idea/
+*.sublime-workspace
+*.sublime-project
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# --- Dependencies and build output -----------------------------------------
+/vendor/
+/node_modules/
+
+# --- Scratch ---------------------------------------------------------------
+*.log
+*.bak
+*.orig
+*.tmp
+*.swp
+*~

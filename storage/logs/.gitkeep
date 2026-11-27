@@ -1,0 +1,3 @@
+# Keeps storage/logs/ in the repository. Log contents are deliberately ignored:
+# they contain donor email addresses, phone numbers and raw M-Pesa callbacks.
+# This directory must be writable by PHP on the server (0755 is usually enough).

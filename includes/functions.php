@@ -1,0 +1,589 @@
+<?php
+/**
+ * VEXIL - shared helpers
+ */
+
+// ---------------------------------------------------------------------------
+// Output + URLs
+// ---------------------------------------------------------------------------
+
+/** HTML-escape. */
+function e($v)
+{
+    return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/** Base URL with no trailing slash (auto-detected when APP_URL is empty). */
+function base_url()
+{
+    static $base = null;
+    if ($base !== null) {
+        return $base;
+    }
+    if (APP_URL !== '') {
+        return $base = rtrim(APP_URL, '/');
+    }
+
+    $https  = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+           || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')
+           || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443);
+    $scheme = $https ? 'https' : 'http';
+    $host   = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost';
+
+    // Work out the folder the application lives in, so it also runs from a
+    // sub-directory such as http://localhost/vexil/
+    $self = isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '';
+    $dir  = str_replace('\\', '/', dirname($self));
+    $dir  = preg_replace('#/(account|admin)$#', '', $dir);
+    $dir  = ($dir === '/' || $dir === '.') ? '' : rtrim($dir, '/');
+
+    return $base = $scheme . '://' . $host . $dir;
+}
+
+/** Absolute URL for a path inside the app. */
+function url($path = '')
+{
+    return base_url() . '/' . ltrim((string) $path, '/');
+}
+
+/** Absolute URL for an asset. */
+function asset($path)
+{
+    return url('assets/' . ltrim($path, '/'));
+}
+
+/** Redirect and stop. */
+function redirect($path, $code = 302)
+{
+    $to = (strpos($path, 'http://') === 0 || strpos($path, 'https://') === 0) ? $path : url($path);
+    header('Location: ' . $to, true, $code);
+    exit;
+}
+
+/** True when the request is a POST. */
+function is_post()
+{
+    return isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) === 'POST';
+}
+
+/** Read and trim a request value. */
+function input($key, $default = '')
+{
+    $src = is_post() ? $_POST : $_GET;
+    if (!isset($src[$key])) {
+        return $default;
+    }
+    $v = $src[$key];
+    return is_string($v) ? trim($v) : $v;
+}
+
+/** Read a GET value regardless of method. */
+function query($key, $default = '')
+{
+    return isset($_GET[$key]) ? (is_string($_GET[$key]) ? trim($_GET[$key]) : $_GET[$key]) : $default;
+}
+
+/** Current page file name, used to highlight navigation. */
+function current_page()
+{
+    return basename(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '');
+}
+
+/** `active` when the given file is the current page. */
+function nav_active($file)
+{
+    return current_page() === $file ? ' class="is-active"' : '';
+}
+
+// ---------------------------------------------------------------------------
+// Formatting
+// ---------------------------------------------------------------------------
+
+/** Format an integer number of cents as currency. */
+function money($cents, $withCode = false)
+{
+    $s = CURRENCY_SYMBOL . number_format(((int) $cents) / 100, 2);
+    return $withCode ? $s . ' ' . CURRENCY : $s;
+}
+
+/** Format currency with no decimals, for headline prices. */
+function money_short($cents)
+{
+    return CURRENCY_SYMBOL . number_format(((int) $cents) / 100, 0);
+}
+
+/** Format a date stored in the database. */
+function fmt_date($value, $format = 'j M Y')
+{
+    if (empty($value) || $value === '0000-00-00' || $value === '0000-00-00 00:00:00') {
+        return '--';
+    }
+    $ts = strtotime($value);
+    return $ts ? date($format, $ts) : '--';
+}
+
+/** Long, friendly date, e.g. "Tuesday, 14 April 2026". */
+function fmt_date_long($value)
+{
+    return fmt_date($value, 'l, j F Y');
+}
+
+/** Format a TIME column as 9:00 AM. */
+function fmt_time($value)
+{
+    if (empty($value)) {
+        return '';
+    }
+    $ts = strtotime('2000-01-01 ' . $value);
+    return $ts ? date('g:i A', $ts) : '';
+}
+
+/** Whole days from today until a date; negative when in the past. */
+function days_until($date)
+{
+    $target = strtotime(date('Y-m-d', strtotime($date)));
+    $today  = strtotime(date('Y-m-d'));
+    return (int) round(($target - $today) / 86400);
+}
+
+/** Turn one-bullet-per-line text into an array. */
+function lines_to_array($text)
+{
+    $out = array();
+    foreach (preg_split('/\r\n|\r|\n/', (string) $text) as $line) {
+        $line = trim($line);
+        if ($line !== '') {
+            $out[] = $line;
+        }
+    }
+    return $out;
+}
+
+/** Shorten text for table cells. */
+function excerpt($text, $len = 90)
+{
+    $text = trim(preg_replace('/\s+/', ' ', strip_tags((string) $text)));
+    if (function_exists('mb_strlen') ? mb_strlen($text) <= $len : strlen($text) <= $len) {
+        return $text;
+    }
+    $cut = function_exists('mb_substr') ? mb_substr($text, 0, $len) : substr($text, 0, $len);
+    return rtrim($cut) . '...';
+}
+
+/** A slug from arbitrary text. */
+function slugify($text)
+{
+    $text = strtolower(trim((string) $text));
+    $text = preg_replace('/[^a-z0-9]+/', '-', $text);
+    return trim($text, '-');
+}
+
+// ---------------------------------------------------------------------------
+// Random values + references
+// ---------------------------------------------------------------------------
+
+/** Cryptographically strong random hex string. */
+function random_hex($bytes = 16)
+{
+    if (function_exists('random_bytes')) {
+        return bin2hex(random_bytes($bytes));
+    }
+    return bin2hex(openssl_random_pseudo_bytes($bytes));
+}
+
+/** Random digits, used inside generated usernames. */
+function random_digits($n = 4)
+{
+    $out = '';
+    for ($i = 0; $i < $n; $i++) {
+        $out .= (string) random_int(0, 9);
+    }
+    return $out;
+}
+
+/** A human-friendly reference such as VX-APP-7Q2F4M. */
+function make_reference($prefix = 'VX')
+{
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $code     = '';
+    for ($i = 0; $i < 6; $i++) {
+        $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+    }
+    return $prefix . '-' . $code;
+}
+
+// ---------------------------------------------------------------------------
+// CSRF
+// ---------------------------------------------------------------------------
+
+function csrf_token()
+{
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = random_hex(32);
+    }
+    return $_SESSION['csrf'];
+}
+
+/** Hidden input for forms. */
+function csrf_field()
+{
+    return '<input type="hidden" name="_token" value="' . e(csrf_token()) . '">';
+}
+
+/** Validate the posted token, or stop the request. */
+function csrf_verify()
+{
+    $posted = isset($_POST['_token']) ? $_POST['_token'] : '';
+    if (!is_string($posted) || $posted === '' || empty($_SESSION['csrf'])
+        || !hash_equals($_SESSION['csrf'], $posted)) {
+        http_response_code(419);
+        exit('<!doctype html><meta charset="utf-8"><title>Session expired</title>'
+            . '<div style="font:16px/1.6 system-ui,sans-serif;max-width:34rem;margin:12vh auto;padding:0 1rem">'
+            . '<h1 style="font-size:1.4rem">Your session expired</h1>'
+            . '<p>For your security this form is no longer valid. Please go back, reload the page and try again.</p>'
+            . '<p><a href="' . e(url('/')) . '">Return to Vexil</a></p></div>');
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Flash messages
+// ---------------------------------------------------------------------------
+
+function flash($type, $message)
+{
+    if (!isset($_SESSION['flash'])) {
+        $_SESSION['flash'] = array();
+    }
+    $_SESSION['flash'][] = array('type' => $type, 'message' => $message);
+}
+
+/** Return and clear queued flash messages. */
+function flash_take()
+{
+    $out = isset($_SESSION['flash']) ? $_SESSION['flash'] : array();
+    unset($_SESSION['flash']);
+    return $out;
+}
+
+function render_flashes()
+{
+    foreach (flash_take() as $f) {
+        $type = in_array($f['type'], array('success', 'error', 'warning', 'info'), true) ? $f['type'] : 'info';
+        echo '<div class="alert alert--' . $type . '" role="status">' . $f['message'] . '</div>';
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Validation
+// ---------------------------------------------------------------------------
+
+function valid_email($email)
+{
+    return (bool) filter_var($email, FILTER_VALIDATE_EMAIL);
+}
+
+/** Age in whole years from a Y-m-d date of birth. */
+function age_from_dob($dob)
+{
+    if (empty($dob)) {
+        return null;
+    }
+    try {
+        $birth = new DateTime($dob);
+        $now   = new DateTime('today');
+        return (int) $birth->diff($now)->y;
+    } catch (Exception $e) {
+        return null;
+    }
+}
+
+/** Password strength check. Returns an error string or null. */
+function password_problem($password)
+{
+    if (strlen($password) < PASSWORD_MIN_LENGTH) {
+        return 'Your password must be at least ' . PASSWORD_MIN_LENGTH . ' characters long.';
+    }
+    if (!preg_match('/[A-Za-z]/', $password) || !preg_match('/[0-9]/', $password)) {
+        return 'Your password must contain at least one letter and one number.';
+    }
+    return null;
+}
+
+// ---------------------------------------------------------------------------
+// Request metadata
+// ---------------------------------------------------------------------------
+
+function client_ip()
+{
+    foreach (array('HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR') as $key) {
+        if (!empty($_SERVER[$key])) {
+            $ip = trim(explode(',', $_SERVER[$key])[0]);
+            if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                return $ip;
+            }
+        }
+    }
+    return '0.0.0.0';
+}
+
+// ---------------------------------------------------------------------------
+// Settings, notifications, audit
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Donor identity and portal chrome
+// ---------------------------------------------------------------------------
+
+/** Stable, human-quotable donor reference, e.g. VX-000142. */
+function donor_ref($user)
+{
+    $id = is_array($user) ? (int) $user['id'] : (int) $user;
+    return 'VX-' . str_pad((string) $id, 6, '0', STR_PAD_LEFT);
+}
+
+/** Up to two initials from a full name. */
+function initials($fullName)
+{
+    $out = '';
+    foreach (preg_split('/\s+/', trim((string) $fullName)) as $part) {
+        if ($part !== '') {
+            $out .= strtoupper(substr($part, 0, 1));
+        }
+    }
+    return $out === '' ? '?' : substr($out, 0, 2);
+}
+
+/**
+ * Inline SVG icon from a small, consistent set.
+ * Stroke-based at 1.75px so they sit well beside text.
+ */
+function icon($name, $size = 20)
+{
+    $paths = array(
+        'check'    => '<path d="M20 6 9 17l-5-5"/>',
+        'clock'    => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        'calendar' => '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>',
+        'money'    => '<path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+        'alert'    => '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+        'info'     => '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+        'doc'      => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+        'user'     => '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+        'lock'     => '<rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+        'bell'     => '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+        'card'     => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+        'flask'    => '<path d="M9 2v6L4 18a2 2 0 0 0 1.7 3h12.6A2 2 0 0 0 20 18L15 8V2"/><path d="M8 2h8M7 14h10"/>',
+        'download' => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/>',
+        'print'    => '<path d="M6 9V2h12v7"/><rect x="6" y="14" width="12" height="8"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>',
+        'shield'   => '<path d="M12 2 4 6v6c0 5 3.4 9.2 8 10 4.6-.8 8-5 8-10V6l-8-4z"/>',
+        'pin'      => '<path d="M21 10c0 6-9 13-9 13s-9-7-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+    );
+    if (!isset($paths[$name])) {
+        $name = 'info';
+    }
+    return '<svg width="' . (int) $size . '" height="' . (int) $size . '" viewBox="0 0 24 24" '
+         . 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" '
+         . 'stroke-linejoin="round" aria-hidden="true" focusable="false">' . $paths[$name] . '</svg>';
+}
+
+/** True when a table is present. Cached for the request. */
+function table_exists($table)
+{
+    static $cache = array();
+    $table = preg_replace('/[^A-Za-z0-9_]/', '', (string) $table);
+    if (isset($cache[$table])) {
+        return $cache[$table];
+    }
+    try {
+        q('SELECT 1 FROM `' . $table . '` LIMIT 1');
+        return $cache[$table] = true;
+    } catch (Exception $e) {
+        return $cache[$table] = false;
+    }
+}
+
+/** Scalar query that returns the default instead of throwing. */
+function scalar_safe($sql, $params = array(), $default = 0)
+{
+    try {
+        return scalar($sql, $params, $default);
+    } catch (Exception $e) {
+        return $default;
+    }
+}
+
+/** Read a setting from the database with an in-request cache. */
+function setting($key, $default = '')
+{
+    static $cache = null;
+    if ($cache === null) {
+        $cache = array();
+        try {
+            foreach (all('SELECT skey, sval FROM settings') as $row) {
+                $cache[$row['skey']] = $row['sval'];
+            }
+        } catch (Exception $e) {
+            $cache = array();
+        }
+    }
+    return array_key_exists($key, $cache) && $cache[$key] !== null ? $cache[$key] : $default;
+}
+
+function setting_set($key, $value)
+{
+    q('INSERT INTO settings (skey, sval) VALUES (?, ?) ON DUPLICATE KEY UPDATE sval = VALUES(sval)',
+        array($key, (string) $value));
+}
+
+/** Queue an in-app notification for a donor. */
+function notify($userId, $title, $body = '', $link = null, $icon = 'info')
+{
+    return insert('notifications', array(
+        'user_id' => (int) $userId,
+        'icon'    => $icon,
+        'title'   => $title,
+        'body'    => $body,
+        'link'    => $link,
+    ));
+}
+
+/** Record an administrative action. */
+function audit($action, $entity = null, $entityId = null, $meta = null)
+{
+    $actor = function_exists('current_user') ? current_user() : null;
+    try {
+        insert('audit_log', array(
+            'actor_id'   => $actor ? (int) $actor['id'] : null,
+            'actor_name' => $actor ? $actor['full_name'] : 'system',
+            'action'     => $action,
+            'entity'     => $entity,
+            'entity_id'  => $entityId !== null ? (int) $entityId : null,
+            'meta'       => is_array($meta) ? json_encode($meta) : $meta,
+            'ip'         => client_ip(),
+        ));
+    } catch (Exception $e) {
+        error_log('Vexil audit failed: ' . $e->getMessage());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Donor balances
+// ---------------------------------------------------------------------------
+
+/**
+ * Balance summary for a donor.
+ *  pending   - credited for a scheduled session, not yet collected
+ *  available - cleared and ready to withdraw
+ *  paid      - already paid out
+ *  lifetime  - pending + available + paid
+ */
+function balances($userId)
+{
+    $row = one(
+        'SELECT
+            COALESCE(SUM(CASE WHEN status = "pending"   AND direction = "credit" THEN amount_cents ELSE 0 END),0) AS pending,
+            COALESCE(SUM(CASE WHEN status = "available" AND direction = "credit" THEN amount_cents ELSE 0 END),0) AS credited,
+            COALESCE(SUM(CASE WHEN status = "available" AND direction = "debit"  THEN amount_cents ELSE 0 END),0) AS held,
+            COALESCE(SUM(CASE WHEN status = "paid"      AND direction = "credit" THEN amount_cents ELSE 0 END),0) AS paid,
+            COUNT(*) AS entries
+         FROM transactions WHERE user_id = ?',
+        array((int) $userId)
+    );
+
+    $pending   = (int) $row['pending'];
+    $available = (int) $row['credited'] - (int) $row['held'];
+    $paid      = (int) $row['paid'];
+
+    return array(
+        'pending'   => $pending,
+        'available' => max(0, $available),
+        'paid'      => $paid,
+        'lifetime'  => $pending + max(0, $available) + $paid,
+        'entries'   => (int) $row['entries'],
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Status badges
+// ---------------------------------------------------------------------------
+
+/** Map a status string to a badge CSS modifier. */
+function badge_class($status)
+{
+    $map = array(
+        'pending'           => 'badge--warn',
+        'requested'         => 'badge--warn',
+        'awaiting_payment'  => 'badge--warn',
+        'processing'        => 'badge--info',
+        'queued'            => 'badge--muted',
+        'expired'           => 'badge--bad',
+        'under_review' => 'badge--info',
+        'scheduled'    => 'badge--info',
+        'approved'     => 'badge--ok',
+        'available'    => 'badge--ok',
+        'completed'    => 'badge--ok',
+        'active'       => 'badge--ok',
+        'paid'         => 'badge--navy',
+        'rejected'     => 'badge--bad',
+        'cancelled'    => 'badge--muted',
+        'withdrawn'    => 'badge--muted',
+        'missed'       => 'badge--bad',
+        'suspended'    => 'badge--bad',
+        'closed'       => 'badge--muted',
+        'none'         => 'badge--muted',
+        'retired'      => 'badge--muted',
+        'sent'         => 'badge--ok',
+        'failed'       => 'badge--bad',
+        'logged'       => 'badge--muted',
+    );
+    return isset($map[$status]) ? $map[$status] : 'badge--muted';
+}
+
+function badge($status, $label = null)
+{
+    $text = $label !== null ? $label : ucwords(str_replace('_', ' ', (string) $status));
+    return '<span class="badge ' . badge_class($status) . '">' . e($text) . '</span>';
+}
+
+// ---------------------------------------------------------------------------
+// Pagination
+// ---------------------------------------------------------------------------
+
+function paginate($total, $perPage, $page)
+{
+    $total   = max(0, (int) $total);
+    $perPage = max(1, (int) $perPage);
+    $pages   = max(1, (int) ceil($total / $perPage));
+    $page    = min($pages, max(1, (int) $page));
+    return array(
+        'total'   => $total,
+        'per'     => $perPage,
+        'pages'   => $pages,
+        'page'    => $page,
+        'offset'  => ($page - 1) * $perPage,
+        'from'    => $total ? (($page - 1) * $perPage) + 1 : 0,
+        'to'      => min($total, $page * $perPage),
+    );
+}
+
+/** Render pagination links preserving the current query string. */
+function render_pagination(array $p, $baseFile = null)
+{
+    if ($p['pages'] < 2) {
+        return;
+    }
+    $baseFile = $baseFile !== null ? $baseFile : current_page();
+    $params   = $_GET;
+    echo '<nav class="pager" aria-label="Pagination">';
+    for ($i = 1; $i <= $p['pages']; $i++) {
+        if ($p['pages'] > 9 && $i > 2 && $i < $p['pages'] - 1 && abs($i - $p['page']) > 1) {
+            if ($i === 3) {
+                echo '<span class="pager__gap">...</span>';
+            }
+            continue;
+        }
+        $params['page'] = $i;
+        $cls = $i === $p['page'] ? ' class="is-current"' : '';
+        echo '<a href="' . e($baseFile . '?' . http_build_query($params)) . '"' . $cls . '>' . $i . '</a>';
+    }
+    echo '</nav>';
+}

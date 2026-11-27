@@ -1,0 +1,594 @@
+<?php
+/**
+ * VEXIL - outgoing mail
+ * ---------------------------------------------------------------------------
+ * Three transports are supported through MAIL_TRANSPORT in config.php:
+ *   mail  - PHP mail(), the normal choice on cPanel
+ *   smtp  - authenticated SMTP (self-contained, no Composer needed)
+ *   log   - write only, send nothing (development)
+ *
+ * Every attempt is written to the email_log table and storage/logs/mail.log.
+ */
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+/**
+ * Send an HTML email.
+ *
+ * @param string $to       recipient address
+ * @param string $subject  subject line
+ * @param string $html     full HTML body (use mail_layout() to build it)
+ * @param array  $opts     to_name, template, reply_to
+ * @return bool            true when the transport accepted the message
+ */
+function send_mail($to, $subject, $html, array $opts = array())
+{
+    $toName   = isset($opts['to_name'])  ? $opts['to_name']  : '';
+    $template = isset($opts['template']) ? $opts['template'] : null;
+    $replyTo  = isset($opts['reply_to']) ? $opts['reply_to'] : MAIL_REPLY_TO;
+
+    $status = 'logged';
+    $error  = null;
+
+    try {
+        if (MAIL_TRANSPORT === 'smtp') {
+            $ok     = mail_send_smtp($to, $toName, $subject, $html, $replyTo, $error);
+            $status = $ok ? 'sent' : 'failed';
+        } elseif (MAIL_TRANSPORT === 'mail') {
+            $ok     = mail_send_php($to, $toName, $subject, $html, $replyTo, $error);
+            $status = $ok ? 'sent' : 'failed';
+        } else {
+            $ok     = true;
+            $status = 'logged';
+        }
+    } catch (Exception $e) {
+        $ok     = false;
+        $status = 'failed';
+        $error  = $e->getMessage();
+    }
+
+    mail_record($to, $toName, $subject, $html, $template, $status, $error);
+    return $ok;
+}
+
+/** Append to the file log and the database log. */
+function mail_record($to, $toName, $subject, $html, $template, $status, $error)
+{
+    $dir = STORAGE_PATH . '/logs';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775, true);
+    }
+    @file_put_contents(
+        $dir . '/mail.log',
+        sprintf("[%s] %s to <%s> subject=%s%s\n",
+            gmdate('Y-m-d H:i:s'), strtoupper($status), $to, $subject,
+            $error ? ' error=' . str_replace("\n", ' ', $error) : ''),
+        FILE_APPEND
+    );
+
+    try {
+        insert('email_log', array(
+            'to_email' => substr($to, 0, 190),
+            'to_name'  => substr((string) $toName, 0, 120),
+            'subject'  => substr($subject, 0, 190),
+            'body'     => $html,
+            'template' => $template,
+            'status'   => $status,
+            'error'    => $error ? substr($error, 0, 255) : null,
+        ));
+    } catch (Exception $e) {
+        error_log('Vexil email_log insert failed: ' . $e->getMessage());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Transports
+// ---------------------------------------------------------------------------
+
+function mail_headers($replyTo)
+{
+    $h   = array();
+    $h[] = 'MIME-Version: 1.0';
+    $h[] = 'Content-Type: text/html; charset=UTF-8';
+    $h[] = 'Content-Transfer-Encoding: 8bit';
+    $h[] = 'From: ' . mail_encode_name(MAIL_FROM_NAME) . ' <' . MAIL_FROM . '>';
+    if ($replyTo) {
+        $h[] = 'Reply-To: ' . $replyTo;
+    }
+    if (MAIL_BCC_ADMIN !== '') {
+        $h[] = 'Bcc: ' . MAIL_BCC_ADMIN;
+    }
+    $h[] = 'X-Mailer: Vexil Donor Platform';
+    return $h;
+}
+
+function mail_encode_name($name)
+{
+    return preg_match('/[^\x20-\x7e]/', $name)
+        ? '=?UTF-8?B?' . base64_encode($name) . '?='
+        : '"' . str_replace('"', '', $name) . '"';
+}
+
+function mail_send_php($to, $toName, $subject, $html, $replyTo, &$error)
+{
+    $headers  = implode("\r\n", mail_headers($replyTo));
+    $subjEnc  = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $envelope = '-f' . MAIL_FROM;
+
+    $ok = @mail($to, $subjEnc, $html, $headers, $envelope);
+    if (!$ok) {
+        // Retry without the envelope sender, which some hosts disallow.
+        $ok = @mail($to, $subjEnc, $html, $headers);
+    }
+    if (!$ok) {
+        $error = 'PHP mail() returned false. Check the cPanel email configuration.';
+    }
+    return (bool) $ok;
+}
+
+/** Minimal but complete SMTP client with STARTTLS and AUTH LOGIN. */
+function mail_send_smtp($to, $toName, $subject, $html, $replyTo, &$error)
+{
+    $host    = SMTP_HOST;
+    $port    = (int) SMTP_PORT;
+    $timeout = 20;
+
+    if (SMTP_SECURE === 'ssl') {
+        $host = 'ssl://' . $host;
+    }
+
+    $socket = @stream_socket_client($host . ':' . $port, $errno, $errstr, $timeout);
+    if (!$socket) {
+        $error = 'SMTP connect failed: ' . $errstr . ' (' . $errno . ')';
+        return false;
+    }
+    stream_set_timeout($socket, $timeout);
+
+    $read = function () use ($socket) {
+        $data = '';
+        while (($line = fgets($socket, 1024)) !== false) {
+            $data .= $line;
+            if (strlen($line) < 4 || $line[3] === ' ') {
+                break;
+            }
+        }
+        return $data;
+    };
+    $write = function ($cmd) use ($socket) {
+        fwrite($socket, $cmd . "\r\n");
+    };
+    $expect = function ($response, $codes) use (&$error) {
+        $code = (int) substr(trim($response), 0, 3);
+        if (!in_array($code, (array) $codes, true)) {
+            $error = 'SMTP unexpected reply: ' . trim($response);
+            return false;
+        }
+        return true;
+    };
+
+    if (!$expect($read(), 220)) { fclose($socket); return false; }
+
+    $ehloHost = isset($_SERVER['HTTP_HOST']) ? preg_replace('/[^A-Za-z0-9.\-]/', '', $_SERVER['HTTP_HOST']) : 'localhost';
+    $write('EHLO ' . ($ehloHost !== '' ? $ehloHost : 'localhost'));
+    if (!$expect($read(), 250)) { fclose($socket); return false; }
+
+    if (SMTP_SECURE === 'tls') {
+        $write('STARTTLS');
+        if (!$expect($read(), 220)) { fclose($socket); return false; }
+        if (!@stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+            $error = 'SMTP STARTTLS negotiation failed.';
+            fclose($socket);
+            return false;
+        }
+        $write('EHLO ' . ($ehloHost !== '' ? $ehloHost : 'localhost'));
+        if (!$expect($read(), 250)) { fclose($socket); return false; }
+    }
+
+    if (SMTP_USER !== '') {
+        $write('AUTH LOGIN');
+        if (!$expect($read(), 334)) { fclose($socket); return false; }
+        $write(base64_encode(SMTP_USER));
+        if (!$expect($read(), 334)) { fclose($socket); return false; }
+        $write(base64_encode(SMTP_PASS));
+        if (!$expect($read(), 235)) { fclose($socket); return false; }
+    }
+
+    $write('MAIL FROM:<' . MAIL_FROM . '>');
+    if (!$expect($read(), 250)) { fclose($socket); return false; }
+
+    $recipients = array($to);
+    if (MAIL_BCC_ADMIN !== '') {
+        $recipients[] = MAIL_BCC_ADMIN;
+    }
+    foreach ($recipients as $rcpt) {
+        $write('RCPT TO:<' . $rcpt . '>');
+        if (!$expect($read(), array(250, 251))) { fclose($socket); return false; }
+    }
+
+    $write('DATA');
+    if (!$expect($read(), 354)) { fclose($socket); return false; }
+
+    $headers = array(
+        'Date: ' . date('r'),
+        'To: ' . ($toName !== '' ? mail_encode_name($toName) . ' <' . $to . '>' : $to),
+        'Subject: =?UTF-8?B?' . base64_encode($subject) . '?=',
+        'Message-ID: <' . random_hex(12) . '@' . (isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'vexil') . '>',
+    );
+    $headers = array_merge($headers, mail_headers($replyTo));
+
+    // Dot-stuff the body so a leading "." cannot terminate the message early.
+    $body = preg_replace('/^\./m', '..', str_replace("\r\n", "\n", $html));
+    $body = str_replace("\n", "\r\n", $body);
+
+    $write(implode("\r\n", $headers) . "\r\n\r\n" . $body . "\r\n.");
+    if (!$expect($read(), 250)) { fclose($socket); return false; }
+
+    $write('QUIT');
+    @fclose($socket);
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// HTML layout for every message
+// ---------------------------------------------------------------------------
+
+/**
+ * Wrap body HTML in the Vexil email shell.
+ * Table-based, inline styles, light background, no gradients - this renders
+ * correctly in Outlook, Gmail and Apple Mail.
+ */
+function mail_layout($heading, $bodyHtml, $cta = null)
+{
+    $site   = setting('site_name', APP_NAME);
+    $year   = date('Y');
+    $brand  = '#0B5D8A';
+    $ink    = '#16242E';
+    $muted  = '#5A6B7B';
+    $line   = '#DCE4EA';
+    $navy   = '#0C2B3E';
+
+    $ctaHtml = '';
+    if (is_array($cta) && !empty($cta['url']) && !empty($cta['text'])) {
+        $ctaHtml =
+            '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 8px">'
+          . '<tr><td bgcolor="' . $brand . '" style="border-radius:4px">'
+          . '<a href="' . e($cta['url']) . '" style="display:inline-block;padding:13px 26px;font:600 15px/1 Helvetica,Arial,sans-serif;'
+          . 'color:#ffffff;text-decoration:none;border-radius:4px">' . e($cta['text']) . '</a>'
+          . '</td></tr></table>';
+    }
+
+    return '<!doctype html>'
+      . '<html lang="en"><head><meta charset="utf-8">'
+      . '<meta name="viewport" content="width=device-width,initial-scale=1">'
+      . '<title>' . e($heading) . '</title></head>'
+      . '<body style="margin:0;padding:0;background-color:#F4F7F9;-webkit-text-size-adjust:100%">'
+      . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F4F7F9">'
+      . '<tr><td align="center" style="padding:28px 14px">'
+
+      . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" '
+      . 'style="width:600px;max-width:100%;background-color:#ffffff;border:1px solid ' . $line . ';border-radius:6px">'
+
+      // Masthead
+      . '<tr><td bgcolor="' . $navy . '" style="padding:20px 32px;border-radius:5px 5px 0 0">'
+      . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
+      . '<td style="font:700 21px/1 Helvetica,Arial,sans-serif;color:#ffffff;letter-spacing:.06em">' . e(strtoupper($site)) . '</td>'
+      . '<td align="right" style="font:500 11px/1.4 Helvetica,Arial,sans-serif;color:#A9BECD;letter-spacing:.08em">'
+      . 'UNITED STATES &nbsp;&middot;&nbsp; KENYA</td>'
+      . '</tr></table></td></tr>'
+
+      // Accent rule using the two national colours
+      . '<tr><td style="padding:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
+      . '<td bgcolor="#B22234" height="3" style="height:3px;line-height:3px;font-size:0">&nbsp;</td>'
+      . '<td bgcolor="#006B3F" height="3" style="height:3px;line-height:3px;font-size:0">&nbsp;</td>'
+      . '</tr></table></td></tr>'
+
+      // Body
+      . '<tr><td style="padding:34px 32px 10px">'
+      . '<h1 style="margin:0 0 16px;font:600 22px/1.3 Helvetica,Arial,sans-serif;color:' . $ink . '">' . e($heading) . '</h1>'
+      . '<div style="font:400 15px/1.65 Helvetica,Arial,sans-serif;color:#45596B">' . $bodyHtml . '</div>'
+      . $ctaHtml
+      . '</td></tr>'
+
+      // Footer
+      . '<tr><td style="padding:22px 32px 28px">'
+      . '<div style="border-top:1px solid ' . $line . ';padding-top:18px;font:400 12px/1.6 Helvetica,Arial,sans-serif;color:' . $muted . '">'
+      . '<p style="margin:0 0 8px">' . e(APP_LEGAL_NAME) . ' &mdash; ' . e(setting('address_us', '')) . '</p>'
+      . '<p style="margin:0 0 8px">Collection suite: ' . e(setting('address_ke', '')) . '</p>'
+      . '<p style="margin:0 0 8px">Questions? Write to <a href="mailto:' . e(setting('contact_email', MAIL_REPLY_TO)) . '" '
+      . 'style="color:' . $brand . '">' . e(setting('contact_email', MAIL_REPLY_TO)) . '</a> '
+      . 'or call ' . e(setting('contact_phone_us', '')) . '.</p>'
+      . '<p style="margin:12px 0 0;color:#8A9BA8">This message is confidential and intended only for the named recipient. '
+      . '&copy; ' . $year . ' ' . e(APP_LEGAL_NAME) . '. All rights reserved.</p>'
+      . '</div></td></tr>'
+
+      . '</table></td></tr></table></body></html>';
+}
+
+// ---------------------------------------------------------------------------
+// Templates
+// ---------------------------------------------------------------------------
+
+/** 1. Registration complete - delivers the generated username. */
+function mail_welcome(array $user, $plainUsername)
+{
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>Thank you for registering with ' . e(setting('site_name', APP_NAME))
+      . '. Your donor account has been created and your password is already set.</p>'
+      . '<p><strong>Your username is shown below. You will need it every time you sign in, '
+      . 'so please keep this message.</strong></p>'
+      . '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
+      . 'style="margin:20px 0;background-color:#F4F7F9;border:1px solid #DCE4EA;border-radius:5px">'
+      . '<tr><td style="padding:18px 20px">'
+      . '<div style="font:600 11px/1 Helvetica,Arial,sans-serif;color:#6E8290;letter-spacing:.1em;text-transform:uppercase">Your username</div>'
+      . '<div style="margin-top:7px;font:700 24px/1.2 Menlo,Consolas,monospace;color:#0C2B3E;letter-spacing:.02em">'
+      . e($plainUsername) . '</div>'
+      . '<div style="margin-top:14px;font:600 11px/1 Helvetica,Arial,sans-serif;color:#6E8290;letter-spacing:.1em;text-transform:uppercase">Registered email</div>'
+      . '<div style="margin-top:6px;font:400 15px/1.4 Helvetica,Arial,sans-serif;color:#16242E">' . e($user['email']) . '</div>'
+      . '</td></tr></table>'
+      . '<p>You can sign in with either your username or your email address, together with the '
+      . 'password you chose during registration.</p>'
+      . '<p><strong>What happens next:</strong> the first time you sign in you will be invited to apply '
+      . 'to become a Vexil donor and to choose the compensation category you would like to join. '
+      . 'Our clinical team reviews every application and you will receive an email as soon as a '
+      . 'decision has been made.</p>'
+      . '<p>We never ask for your password by email or telephone.</p>';
+
+    return send_mail($user['email'], 'Your Vexil username and sign-in details', mail_layout(
+        'Welcome to Vexil',
+        $body,
+        array('text' => 'Sign in to your account', 'url' => url('login.php'))
+    ), array('to_name' => $user['full_name'], 'template' => 'welcome'));
+}
+
+/** 2. Application received. */
+function mail_application_received(array $user, array $app, array $cat)
+{
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>We have received your application to join the <strong>' . e($cat['name'])
+      . '</strong> programme and it is now in the review queue.</p>'
+      . mail_detail_rows(array(
+            'Application reference' => $app['reference'],
+            'Category applied for'  => $cat['name'],
+            'Compensation rate'     => money($cat['price_cents']) . ' per approved collection',
+            'Submitted'             => fmt_date($app['created_at'], 'j F Y'),
+            'Status'                => 'Pending review',
+        ))
+      . '<p>Our clinical team reviews applications in the order they are received, usually within '
+      . 'three to five business days. You will receive an email the moment a decision is made, and '
+      . 'your dashboard always shows the current status.</p>'
+      . '<p>If approved, your account balance and your first scheduled collection date will appear '
+      . 'on your dashboard straight away.</p>';
+
+    return send_mail($user['email'], 'We have received your Vexil application (' . $app['reference'] . ')',
+        mail_layout('Application received', $body,
+            array('text' => 'View application status', 'url' => url('account/application.php'))),
+        array('to_name' => $user['full_name'], 'template' => 'application_received'));
+}
+
+/** 3. Approved - includes category, balance and the scheduled harvest date. */
+function mail_application_approved(array $user, array $app, array $cat, array $appt, array $bal)
+{
+    $instructions = setting('session_instructions', '');
+
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>We are pleased to confirm that your application has been <strong>approved</strong>. '
+      . 'You are now an enrolled Vexil donor in the <strong>' . e($cat['name']) . '</strong> programme.</p>'
+      . mail_detail_rows(array(
+            'Application reference'    => $app['reference'],
+            'Programme'               => $cat['name'],
+            'Compensation per session' => money($cat['price_cents']),
+            'Account balance (pending)'=> money($bal['pending']),
+            'Available balance'        => money($bal['available']),
+        ))
+      . '<h2 style="margin:26px 0 10px;font:600 17px/1.3 Helvetica,Arial,sans-serif;color:#16242E">'
+      . 'Your collection date</h2>'
+      . '<p>Your first collection session has been scheduled by our clinical coordinator:</p>'
+      . '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
+      . 'style="margin:16px 0;background-color:#EAF3F8;border:1px solid #BBD6E6;border-radius:5px">'
+      . '<tr><td style="padding:20px">'
+      . '<div style="font:700 20px/1.3 Helvetica,Arial,sans-serif;color:#0C2B3E">'
+      . e(fmt_date_long($appt['session_date'])) . '</div>'
+      . '<div style="margin-top:6px;font:400 15px/1.5 Helvetica,Arial,sans-serif;color:#45596B">'
+      . e(fmt_time($appt['session_time'])) . ' East Africa Time<br>'
+      . e($appt['facility']) . '<br>' . e($appt['city']) . ', ' . e($appt['country'])
+      . '</div></td></tr></table>'
+      . ($instructions !== ''
+            ? '<p><strong>Please prepare as follows:</strong><br>' . e($instructions) . '</p>'
+            : '')
+      . ($appt['instructions'] !== null && $appt['instructions'] !== ''
+            ? '<p><strong>Notes from your coordinator:</strong><br>' . e($appt['instructions']) . '</p>'
+            : '')
+      . '<p>The pending amount shown above is credited to your Vexil account for this scheduled '
+      . 'session. It becomes available for withdrawal once the collection has been completed and '
+      . 'the sample has passed laboratory assessment.</p>'
+      . '<p>If you cannot attend on this date, please contact your coordinator at least 48 hours '
+      . 'beforehand so that we can reschedule you.</p>';
+
+    return send_mail($user['email'], 'Your Vexil application has been approved',
+        mail_layout('Application approved', $body,
+            array('text' => 'Open your dashboard', 'url' => url('account/'))),
+        array('to_name' => $user['full_name'], 'template' => 'application_approved'));
+}
+
+/** 4. Declined. */
+function mail_application_rejected(array $user, array $app, array $cat, $reason)
+{
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>Thank you for your interest in the <strong>' . e($cat['name']) . '</strong> programme. '
+      . 'After reviewing your application (' . e($app['reference']) . '), we are not able to enrol '
+      . 'you in this programme at the present time.</p>'
+      . ($reason !== '' && $reason !== null
+            ? '<p><strong>Reviewer notes:</strong><br>' . nl2br(e($reason)) . '</p>'
+            : '')
+      . '<p>This decision relates to the specific eligibility criteria of this programme and is not '
+      . 'a judgement about your health in general. You are welcome to apply again after six months, '
+      . 'or to apply to a different category whose criteria may suit you better.</p>'
+      . '<p>If you would like to discuss the decision, our donor services team is happy to speak with you.</p>';
+
+    return send_mail($user['email'], 'An update on your Vexil application (' . $app['reference'] . ')',
+        mail_layout('Application update', $body,
+            array('text' => 'View donor categories', 'url' => url('categories.php'))),
+        array('to_name' => $user['full_name'], 'template' => 'application_rejected'));
+}
+
+/** 5. A session was scheduled or rescheduled. */
+function mail_session_scheduled(array $user, array $appt, $isNew = true)
+{
+    $heading = $isNew ? 'Collection session scheduled' : 'Your collection date has changed';
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>' . ($isNew
+            ? 'A collection session has been scheduled for you.'
+            : 'Your collection session has been rescheduled by our clinical coordinator.') . '</p>'
+      . '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
+      . 'style="margin:16px 0;background-color:#EAF3F8;border:1px solid #BBD6E6;border-radius:5px">'
+      . '<tr><td style="padding:20px">'
+      . '<div style="font:700 20px/1.3 Helvetica,Arial,sans-serif;color:#0C2B3E">'
+      . e(fmt_date_long($appt['session_date'])) . '</div>'
+      . '<div style="margin-top:6px;font:400 15px/1.5 Helvetica,Arial,sans-serif;color:#45596B">'
+      . e(fmt_time($appt['session_time'])) . ' East Africa Time<br>'
+      . e($appt['facility']) . '<br>' . e($appt['city']) . ', ' . e($appt['country'])
+      . '</div></td></tr></table>'
+      . ($appt['instructions'] !== null && $appt['instructions'] !== ''
+            ? '<p><strong>Notes from your coordinator:</strong><br>' . nl2br(e($appt['instructions'])) . '</p>'
+            : '')
+      . '<p>Please arrive 20 minutes early with your photo identification. '
+      . 'If the date does not suit you, contact your coordinator at least 48 hours in advance.</p>';
+
+    return send_mail($user['email'], $heading . ' - ' . fmt_date($appt['session_date'], 'j M Y'),
+        mail_layout($heading, $body,
+            array('text' => 'View your sessions', 'url' => url('account/sessions.php'))),
+        array('to_name' => $user['full_name'], 'template' => 'session_scheduled'));
+}
+
+/** 6. Session completed - funds cleared. */
+function mail_session_completed(array $user, array $appt, array $bal, $amountCents)
+{
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>Thank you for attending your collection session on '
+      . e(fmt_date_long($appt['session_date'])) . '. The sample has passed laboratory assessment '
+      . 'and your compensation has now cleared.</p>'
+      . mail_detail_rows(array(
+            'Session'           => fmt_date($appt['session_date'], 'j F Y'),
+            'Amount cleared'    => money($amountCents),
+            'Available balance' => money($bal['available']),
+            'Pending balance'   => money($bal['pending']),
+            'Lifetime earnings' => money($bal['lifetime']),
+        ))
+      . '<p>You can request a withdrawal from your available balance at any time from your dashboard. '
+      . 'Payments are issued by bank transfer or M-Pesa, normally within three business days.</p>';
+
+    return send_mail($user['email'], 'Your Vexil compensation has cleared',
+        mail_layout('Compensation cleared', $body,
+            array('text' => 'View your wallet', 'url' => url('account/wallet.php'))),
+        array('to_name' => $user['full_name'], 'template' => 'session_completed'));
+}
+
+/** 7. Password reset link. */
+function mail_password_reset(array $user, $token)
+{
+    $link = url('reset-password.php?token=' . urlencode($token));
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>We received a request to reset the password on your Vexil account '
+      . '(<strong>' . e($user['username']) . '</strong>).</p>'
+      . '<p>This link is valid for ' . (int) RESET_TOKEN_HOURS . ' hours and can be used once:</p>'
+      . '<p style="word-break:break-all"><a href="' . e($link) . '" style="color:#0B5D8A">' . e($link) . '</a></p>'
+      . '<p>If you did not ask for a reset you can safely ignore this message. Your password will '
+      . 'not change until you open the link above and choose a new one.</p>';
+
+    return send_mail($user['email'], 'Reset your Vexil password',
+        mail_layout('Password reset', $body, array('text' => 'Choose a new password', 'url' => $link)),
+        array('to_name' => $user['full_name'], 'template' => 'password_reset'));
+}
+
+/** 8. Payout processed. */
+function mail_payout_paid(array $user, array $payout, array $bal)
+{
+    $methods = array('bank' => 'Bank transfer', 'mpesa' => 'M-Pesa', 'wire' => 'International wire');
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>Your withdrawal request has been processed and the funds have been released.</p>'
+      . mail_detail_rows(array(
+            'Payout reference'  => $payout['reference'],
+            'Amount'            => money($payout['amount_cents']),
+            'Method'            => isset($methods[$payout['method']]) ? $methods[$payout['method']] : $payout['method'],
+            'Sent to'           => $payout['destination'],
+            'Remaining balance' => money($bal['available']),
+        ))
+      . '<p>Depending on your bank or mobile provider, funds normally arrive within one to three '
+      . 'business days. Keep this message as your receipt.</p>';
+
+    return send_mail($user['email'], 'Vexil payout ' . $payout['reference'] . ' has been sent',
+        mail_layout('Payout sent', $body,
+            array('text' => 'View your wallet', 'url' => url('account/wallet.php'))),
+        array('to_name' => $user['full_name'], 'template' => 'payout_paid'));
+}
+
+/** 9. Registration fee received - acts as the donor's receipt. */
+function mail_payment_received(array $user, array $payment)
+{
+    $cat = !empty($payment['category_id']) ? category_find($payment['category_id']) : null;
+
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>We have received your registration fee. This email is your receipt &mdash; '
+      . 'please keep it.</p>'
+      . mail_detail_rows(array(
+            'Amount paid'      => 'KES ' . number_format((int) $payment['amount_kes']),
+            'M-Pesa receipt'   => $payment['mpesa_receipt'] ? $payment['mpesa_receipt'] : 'pending confirmation',
+            'Our reference'    => $payment['reference'],
+            'Paid from'        => msisdn_display($payment['msisdn']),
+            'Programme'        => $cat ? $cat['name'] : 'Registration',
+            'Date'             => fmt_date($payment['paid_at'] ? $payment['paid_at'] : $payment['created_at'], 'j F Y, g:i A'),
+        ))
+      . '<p>Your application has now entered the review queue. Our clinical team reads '
+      . 'applications in the order they arrive, usually within three to five business days, '
+      . 'and we will email you as soon as a decision is made.</p>'
+      . '<p><strong>What this fee covers:</strong> processing and verification of your '
+      . 'application, and your initial screening appointment. It is separate from the '
+      . 'compensation you earn per approved collection, which is paid to you in US dollars.</p>'
+      . '<p>If you believe this payment was taken in error, contact us straight away at '
+      . '<a href="mailto:' . e(setting('contact_email', MAIL_REPLY_TO)) . '" style="color:#0B5D8A">'
+      . e(setting('contact_email', MAIL_REPLY_TO)) . '</a>.</p>';
+
+    return send_mail($user['email'], 'Receipt for your Vexil registration fee',
+        mail_layout('Payment received', $body,
+            array('text' => 'View your application', 'url' => url('account/application.php'))),
+        array('to_name' => $user['full_name'], 'template' => 'payment_received'));
+}
+
+/** 10. Free-form message composed by an administrator. */
+function mail_custom(array $user, $subject, $messageText)
+{
+    $body = '<p>Hello ' . e($user['full_name']) . ',</p>' . '<p>' . nl2br(e($messageText)) . '</p>';
+    return send_mail($user['email'], $subject,
+        mail_layout($subject, $body, array('text' => 'Open your dashboard', 'url' => url('account/'))),
+        array('to_name' => $user['full_name'], 'template' => 'custom'));
+}
+
+/** Shared two-column detail table used by several templates. */
+function mail_detail_rows(array $rows)
+{
+    $html = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
+          . 'style="margin:20px 0;border:1px solid #DCE4EA;border-radius:5px;border-collapse:separate">';
+    $i = 0;
+    foreach ($rows as $label => $value) {
+        $bg = ($i % 2 === 0) ? '#F9FBFC' : '#FFFFFF';
+        $html .= '<tr>'
+              . '<td bgcolor="' . $bg . '" style="padding:11px 16px;font:400 13px/1.4 Helvetica,Arial,sans-serif;'
+              . 'color:#6E8290;border-bottom:1px solid #EDF1F4;width:46%">' . e($label) . '</td>'
+              . '<td bgcolor="' . $bg . '" style="padding:11px 16px;font:600 13px/1.4 Helvetica,Arial,sans-serif;'
+              . 'color:#16242E;border-bottom:1px solid #EDF1F4">' . e($value) . '</td>'
+              . '</tr>';
+        $i++;
+    }
+    return $html . '</table>';
+}
