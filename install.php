@@ -26,6 +26,7 @@ if (is_file(__DIR__ . '/includes/config.php')) {
 }
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/admin_seed.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_name(SESSION_NAME);
@@ -138,32 +139,35 @@ if (isset($_POST['action'])) {
         $user  = trim((string) $_POST['username']);
         $pass  = (string) $_POST['password'];
 
-        if (strlen($name) < 3)    { $errors[] = 'Enter the administrator full name.'; }
-        if (!valid_email($email)) { $errors[] = 'Enter a valid email address.'; }
-        if (!preg_match('/^[a-zA-Z0-9._-]{3,40}$/', $user)) {
-            $errors[] = 'The username may contain letters, numbers, dots, dashes and underscores only.';
+        $result = admin_seed_upsert($name, $email, $user, $pass, false);
+        if (!$result['ok'] && $result['action'] === 'exists') {
+            $errors[] = 'That username or email is already taken by a non-admin account.';
+        } elseif (!$result['ok']) {
+            foreach ($result['errors'] as $e) { $errors[] = $e; }
+        } else {
+            $hasAdmin  = true;
+            $notices[] = $result['action'] === 'created'
+                ? 'Administrator account created.'
+                : 'Administrator account already exists (id=' . $result['id'] . ').';
+            $step = 4;
         }
-        $problem = password_problem($pass);
-        if ($problem) { $errors[] = $problem; }
+    }
 
-        if (!$errors) {
-            if (scalar('SELECT 1 FROM users WHERE username = ? OR email = ?', array($user, $email))) {
-                $errors[] = 'That username or email is already taken.';
-            } else {
-                insert('users', array(
-                    'username'      => $user,
-                    'email'         => $email,
-                    'password_hash' => password_hash($pass, PASSWORD_DEFAULT),
-                    'full_name'     => $name,
-                    'role'          => 'admin',
-                    'status'        => 'active',
-                    'donor_status'  => 'none',
-                    'must_apply'    => 0,
-                ));
-                $hasAdmin  = true;
-                $notices[] = 'Administrator account created.';
-                $step = 4;
-            }
+    if ($_POST['action'] === 'admin_from_env' && $installed) {
+        $result = admin_seed_from_env(false);
+        if ($result['action'] === 'skipped') {
+            $errors[] = 'ADMIN_SEED_PASSWORD is not set in .env — fill it in then try again.';
+        } elseif ($result['action'] === 'exists') {
+            $notices[] = 'An administrator already exists (id=' . $result['id'] . '). '
+                . 'Run <code>php tools/seed-admin.php --update</code> to change credentials.';
+            $hasAdmin = true;
+            $step = 4;
+        } elseif (!$result['ok']) {
+            foreach ($result['errors'] as $e) { $errors[] = $e; }
+        } else {
+            $hasAdmin  = true;
+            $notices[] = 'Administrator seeded from .env as &ldquo;' . e($result['config']['username']) . '&rdquo;.';
+            $step = 4;
         }
     }
 }
@@ -306,11 +310,29 @@ CSS;
     <div class="card">
       <h1>Administrator account</h1>
 
+      <?php
+        $seedCfg  = admin_seed_env_config();
+        $hasEnvPw = $seedCfg['password'] !== '';
+      ?>
+
       <?php if ($hasAdmin): ?>
         <div class="alert warn">
           An administrator account already exists. Creating another is fine, but if you only
           wanted to finish setup, skip ahead.
         </div>
+      <?php endif; ?>
+
+      <?php if ($hasEnvPw): ?>
+        <div class="alert ok">
+          <strong>ADMIN_SEED_PASSWORD found in .env.</strong> Fields pre-filled from your environment.
+          Click <em>Seed from .env</em> to create the account automatically, or adjust the form and
+          click <em>Create the administrator</em>.
+        </div>
+        <form method="post" style="margin-bottom:12px">
+          <input type="hidden" name="action" value="admin_from_env">
+          <button class="btn" type="submit">Seed from .env</button>
+        </form>
+        <hr style="border:none;border-top:1px solid #DCE4EA;margin:18px 0">
       <?php endif; ?>
 
       <p>This account signs in at <code>/admin/</code> and can do everything: review applications,
@@ -322,17 +344,17 @@ CSS;
           <div>
             <label for="full_name">Full name</label>
             <input type="text" id="full_name" name="full_name" required
-                   value="<?= e(isset($_POST['full_name']) ? $_POST['full_name'] : '') ?>">
+                   value="<?= e(isset($_POST['full_name']) ? $_POST['full_name'] : $seedCfg['full_name']) ?>">
           </div>
           <div>
             <label for="email">Email address</label>
             <input type="email" id="email" name="email" required
-                   value="<?= e(isset($_POST['email']) ? $_POST['email'] : '') ?>">
+                   value="<?= e(isset($_POST['email']) ? $_POST['email'] : $seedCfg['email']) ?>">
           </div>
           <div>
             <label for="username">Username</label>
             <input type="text" id="username" name="username" required
-                   value="<?= e(isset($_POST['username']) ? $_POST['username'] : 'admin') ?>">
+                   value="<?= e(isset($_POST['username']) ? $_POST['username'] : ($seedCfg['username'] ?: 'admin')) ?>">
           </div>
           <div>
             <label for="password">Password</label>
