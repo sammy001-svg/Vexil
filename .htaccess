@@ -23,6 +23,9 @@ ErrorDocument 404 /404.php
   # RewriteCond %{HTTPS} !=on
   # RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
 
+  # Block dotfiles (.env, .git, etc.) except .well-known for cPanel AutoSSL.
+  RewriteRule ^\.(?!well-known/) - [F,L]
+
   # Block access to sensitive folders outright.
   RewriteRule ^(includes|sql|storage)/ - [F,L]
 
@@ -32,8 +35,12 @@ ErrorDocument 404 /404.php
 </IfModule>
 
 # --- Protect configuration and data files -----------------------------------
-<FilesMatch "\.(sql|log|md|json|lock|ini|sh|bak|old|orig)$">
+<FilesMatch "(^\.env(\..+)?$|\.(sql|log|md|json|lock|ini|sh|bak|old|orig)$)">
   Require all denied
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
 </FilesMatch>
 
 <Files "config.php">

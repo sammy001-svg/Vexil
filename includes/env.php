@@ -167,3 +167,4 @@ if (!function_exists('env')) {
         return (string) $val;
     }
 }
+

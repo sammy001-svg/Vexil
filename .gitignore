@@ -11,6 +11,7 @@ includes/config.php
 includes/config.local.php
 .env
 .env.*
+!.env.example
 
 # --- Runtime data ----------------------------------------------------------
 # Logs contain donor email addresses, phone numbers and raw M-Pesa callbacks.

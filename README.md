@@ -53,8 +53,10 @@ Every state change that matters to a donor sends an email **and** writes an in-a
 2. **Create the database.** cPanel → *MySQL Databases*. Create a database and a user, and
    give that user **All Privileges** on it. Note the names — cPanel prefixes them with your
    account name, for example `myaccount_vexil`.
-3. **Edit `includes/config.php`.** Set `DB_NAME`, `DB_USER` and `DB_PASS`. While you are in
-   there, set `MAIL_FROM` to a real address on your domain.
+3. **Configure `.env`.** Copy `.env.example` to `.env` in your site root (e.g. `public_html/.env`)
+   and set `DB_NAME`, `DB_USER`, `DB_PASS`, `APP_URL`, `MAIL_TRANSPORT=mail` (or `smtp`), and
+   `MAIL_FROM` to a real address on your domain. (Direct HTTP access to `.env` is blocked by
+   `.htaccess`.) Alternatively, copy `includes/config.sample.php` to `includes/config.php`.
 4. **Run the installer.** Visit `https://yourdomain.com/install.php`. It checks the server,
    creates the tables, seeds the five donor categories and creates your administrator account.
 5. **Delete `install.php`.** The installer tells you to; do it.
@@ -65,13 +67,13 @@ insert an admin row yourself.
 
 ### Working from the git repository
 
-`includes/config.php` is **not** tracked — it holds the database password, the Shanfix SMS API
-key and the M-Pesa consumer secret and passkey. After cloning, on every machine and on the
-server:
+`.env` and `includes/config.php` are **not** tracked — they hold the database password, the
+Shanfix SMS API key and the M-Pesa consumer secret and passkey. After cloning, on every machine
+and on cPanel:
 
 ```bash
-cp includes/config.sample.php includes/config.php
-# then edit includes/config.php
+cp .env.example .env
+# then edit .env
 ```
 
 If you forget, the site says so plainly rather than failing with a PHP error. Also not tracked:
@@ -86,13 +88,13 @@ remove it from history — regenerate the Daraja keys and the SMS key instead.
 - **Settings** — real addresses, telephone numbers, collection-suite details, minimum withdrawal.
 - **Categories & Prices** — set the rates you actually intend to pay.
 - **Email Log** — send yourself a test message and confirm it arrives rather than landing in spam.
-- **`includes/config.php`** — confirm `DEBUG` is `false`.
+- **`.env` / `includes/config.php`** — confirm `DEBUG` is `false`.
 - **HTTPS** — once your certificate is active, uncomment the redirect block in `.htaccess`.
 - **`/tools/fetch-images.php`** — open it once, signed in as an admin, to self-host the photographs.
 
 ---
 
-## 4. Configuration reference (`includes/config.php`)
+## 4. Configuration reference (`.env` / `includes/config.php`)
 
 | Constant | Purpose |
 |---|---|

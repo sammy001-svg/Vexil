@@ -68,7 +68,7 @@ define('SMTP_PASS',   env('SMTP_PASS', ''));      // SECRET
 define('SMTP_SECURE', env('SMTP_SECURE', 'tls'));   // 'tls', 'ssl' or 'none'
 
 // ---------------------------------------------------------------------------
-# 4. SMS  (Shanfix SMS)
+// 4. SMS  (Shanfix SMS)
 // ---------------------------------------------------------------------------
 /**
  * SMS_DRIVER options:

@@ -72,6 +72,16 @@ git branch -M main 2>$null | Out-Null
 Say ""
 Say "Checking that secrets are excluded..."
 
+git check-ignore -q '.env'
+if ($LASTEXITCODE -ne 0) {
+    if (Test-Path '.env') {
+        Die ".env exists and is NOT ignored. It holds your database password, SMS API key and M-Pesa secrets. Fix .gitignore before continuing."
+    }
+    Warn ".env does not exist yet (nothing to leak, but check .gitignore)."
+} else {
+    Good ".env is ignored"
+}
+
 git check-ignore -q 'includes/config.php'
 if ($LASTEXITCODE -ne 0) {
     if (Test-Path 'includes\config.php') {
@@ -109,6 +119,10 @@ foreach ($b in $banned) {
     }
 }
 foreach ($f in $staged) {
+    if ($f -match '(^|/)\.env(\..+)?$' -and $f -ne '.env.example') {
+        git reset | Out-Null
+        Die "An environment file ($f) was staged. Nothing has been committed. Fix .gitignore and run this again."
+    }
     if ($f -like 'storage/logs/*' -and $f -ne 'storage/logs/.gitkeep') {
         git reset | Out-Null
         Die "A log file ($f) was staged. Logs contain donor emails and raw M-Pesa callbacks. Nothing has been committed."
