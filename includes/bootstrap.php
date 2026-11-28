@@ -8,27 +8,31 @@ if (version_compare(PHP_VERSION, '7.0.0', '<')) {
         . '. Change the version in cPanel under "Select PHP Version".');
 }
 
-// config.php is never committed (it holds the database password, the SMS API
-// key and the M-Pesa secrets). A fresh clone has to create it first.
-if (!is_file(__DIR__ . '/config.php')) {
+// .env and config.php are never committed (they hold the database password,
+// the SMS API key and the M-Pesa secrets). A fresh clone loads .env via
+// config.sample.php once .env is created, or uses includes/config.php.
+if (is_file(__DIR__ . '/config.php')) {
+    require_once __DIR__ . '/config.php';
+} elseif (is_file(dirname(__DIR__) . '/.env')) {
+    require_once __DIR__ . '/config.sample.php';
+} else {
     http_response_code(503);
     exit('<!doctype html><meta charset="utf-8"><title>Configuration missing</title>'
         . '<div style="font:16px/1.65 system-ui,sans-serif;max-width:38rem;margin:10vh auto;'
         . 'padding:0 1.2rem;color:#16242E">'
         . '<h1 style="font-size:1.4rem;margin-bottom:.4rem">Configuration missing</h1>'
         . '<p style="color:#45596B">This Vexil installation has no '
-        . '<code>includes/config.php</code>. It is excluded from version control on purpose, '
-        . 'because it holds the database password, the Shanfix SMS API key and the M-Pesa '
-        . 'consumer secret and passkey.</p>'
+        . '<code>.env</code> or <code>includes/config.php</code>. Both are excluded from '
+        . 'version control on purpose, because they hold the database password, the '
+        . 'Shanfix SMS API key and the M-Pesa consumer secret and passkey.</p>'
         . '<p style="color:#45596B"><strong>To fix it:</strong> copy '
-        . '<code>includes/config.sample.php</code> to <code>includes/config.php</code>, '
-        . 'then fill in your database details.</p>'
+        . '<code>.env.example</code> to <code>.env</code> in the site root '
+        . '(or copy <code>includes/config.sample.php</code> to <code>includes/config.php</code>), '
+        . 'then fill in your cPanel database details.</p>'
         . '<pre style="background:#F4F7F9;border:1px solid #DCE4EA;border-radius:6px;'
-        . 'padding:.9rem;font-size:.86rem;overflow:auto">cp includes/config.sample.php includes/config.php</pre>'
+        . 'padding:.9rem;font-size:.86rem;overflow:auto">cp .env.example .env</pre>'
         . '</div>');
 }
-
-require_once __DIR__ . '/config.php';
 
 // --- Error reporting --------------------------------------------------------
 if (DEBUG) {

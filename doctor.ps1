@@ -80,18 +80,26 @@ if ($broken.Count -eq 0) {
 # --- 3. Configuration -------------------------------------------------------
 Head "Configuration"
 
-if (-not (Test-Path 'includes\config.php')) {
-    Bad "includes\config.php is missing. Copy includes\config.sample.php to includes\config.php."
+$hasConfig = Test-Path 'includes\config.php'
+$hasEnv    = Test-Path '.env'
+
+if (-not $hasConfig -and -not $hasEnv) {
+    Bad "Neither .env nor includes\config.php is present. Copy .env.example to .env."
     exit 1
 }
-Good "includes\config.php present"
+if ($hasEnv)    { Good ".env present" }
+if ($hasConfig) { Good "includes\config.php present" }
 
 # --- 4. Database ------------------------------------------------------------
 Head "Database"
 
 $probe = @'
 <?php
-require __DIR__ . "/includes/config.php";
+if (is_file(__DIR__ . "/includes/config.php")) {
+    require __DIR__ . "/includes/config.php";
+} else {
+    require __DIR__ . "/includes/config.sample.php";
+}
 try {
     $pdo = new PDO("mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=utf8mb4",
                    DB_USER, DB_PASS, array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));

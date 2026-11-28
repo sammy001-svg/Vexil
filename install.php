@@ -9,18 +9,21 @@
  *   4. creates your first administrator account
  */
 
-if (!is_file(__DIR__ . '/includes/config.php')) {
+if (is_file(__DIR__ . '/includes/config.php')) {
+    require_once __DIR__ . '/includes/config.php';
+} elseif (is_file(__DIR__ . '/.env')) {
+    require_once __DIR__ . '/includes/config.sample.php';
+} else {
     http_response_code(503);
     exit('<!doctype html><meta charset="utf-8"><title>Configuration missing</title>'
         . '<div style="font:16px/1.65 system-ui,sans-serif;max-width:38rem;margin:10vh auto;padding:0 1.2rem">'
         . '<h1 style="font-size:1.4rem">Configuration missing</h1>'
-        . '<p>Copy <code>includes/config.sample.php</code> to <code>includes/config.php</code> '
+        . '<p>Copy <code>.env.example</code> to <code>.env</code> in the site root '
+        . '(or copy <code>includes/config.sample.php</code> to <code>includes/config.php</code>) '
         . 'and fill in your database details, then reload this page.</p>'
         . '<pre style="background:#F4F7F9;border:1px solid #DCE4EA;border-radius:6px;padding:.9rem">'
-        . 'cp includes/config.sample.php includes/config.php</pre></div>');
+        . 'cp .env.example .env</pre></div>');
 }
-
-require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
 

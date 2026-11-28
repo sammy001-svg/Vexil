@@ -2,42 +2,45 @@
 /**
  * VEXIL - configuration TEMPLATE
  * ===========================================================================
- *   1. Copy this file to  includes/config.php
- *   2. Fill in the values below
- *   3. Never commit includes/config.php - it is in .gitignore for a reason
- * ===========================================================================
+ *   Preferred for cPanel & local: copy .env.example to .env in the project
+ *   root and fill in your values there (no PHP edits required).
+ *   Or copy this file to includes/config.php and customise directly.
+ *   Never commit .env or includes/config.php.
  *
  * Tip: on cPanel your database name and user are usually prefixed with your
  * account name, e.g. "cpanelusr_vexil" and "cpanelusr_vexiluser".
  */
 
+require_once __DIR__ . '/env.php';
+load_env_file(dirname(__DIR__) . '/.env');
+
 // ---------------------------------------------------------------------------
 // 1. DATABASE  (cPanel > MySQL Databases)
 // ---------------------------------------------------------------------------
-define('DB_HOST', 'localhost');
-define('DB_NAME', 'vexil');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-define('DB_PORT', 3306);
+define('DB_HOST', env('DB_HOST', 'localhost'));
+define('DB_NAME', env('DB_NAME', 'vexil'));
+define('DB_USER', env('DB_USER', 'root'));
+define('DB_PASS', env('DB_PASS', ''));
+define('DB_PORT', env('DB_PORT', 3306));
 
 // ---------------------------------------------------------------------------
 // 2. SITE
 // ---------------------------------------------------------------------------
-define('APP_NAME',       'Vexil');
-define('APP_LEGAL_NAME', 'Vexil Reproductive Services, Inc.');
+define('APP_NAME',       env('APP_NAME', 'Vexil'));
+define('APP_LEGAL_NAME', env('APP_LEGAL_NAME', 'Vexil Reproductive Services, Inc.'));
 
 /**
  * Public base URL with no trailing slash, e.g. 'https://vexil.com'.
  * Leave it empty to auto-detect, which works on cPanel and on a local
  * XAMPP/WAMP install without any change.
  */
-define('APP_URL', '');
+define('APP_URL', env('APP_URL', ''));
 
-define('APP_TIMEZONE',        'America/New_York'); // company timezone (USA)
-define('COLLECTION_TIMEZONE', 'Africa/Nairobi');   // collection suite timezone
+define('APP_TIMEZONE',        env('APP_TIMEZONE', 'America/New_York')); // company timezone (USA)
+define('COLLECTION_TIMEZONE', env('COLLECTION_TIMEZONE', 'Africa/Nairobi')); // collection suite timezone
 
-define('CURRENCY',        'USD');
-define('CURRENCY_SYMBOL', '$');
+define('CURRENCY',        env('CURRENCY', 'USD'));
+define('CURRENCY_SYMBOL', env('CURRENCY_SYMBOL', '$'));
 
 // ---------------------------------------------------------------------------
 // 3. MAIL
@@ -51,34 +54,34 @@ define('CURRENCY_SYMBOL', '$');
  * Use 'log' locally (a Windows dev machine has no mail server and every send
  * stalls for seconds); switch to 'mail' on cPanel.
  */
-define('MAIL_TRANSPORT', 'log');
+define('MAIL_TRANSPORT', env('MAIL_TRANSPORT', 'log'));
 
-define('MAIL_FROM',      'no-reply@example.com');
-define('MAIL_FROM_NAME', 'Vexil Donor Services');
-define('MAIL_REPLY_TO',  'donors@example.com');
-define('MAIL_BCC_ADMIN', '');   // optional: copy every outgoing mail here
+define('MAIL_FROM',      env('MAIL_FROM', 'no-reply@example.com'));
+define('MAIL_FROM_NAME', env('MAIL_FROM_NAME', 'Vexil Donor Services'));
+define('MAIL_REPLY_TO',  env('MAIL_REPLY_TO', 'donors@example.com'));
+define('MAIL_BCC_ADMIN', env('MAIL_BCC_ADMIN', ''));   // optional: copy every outgoing mail here
 
-define('SMTP_HOST',   'mail.example.com');
-define('SMTP_PORT',   587);
-define('SMTP_USER',   '');
-define('SMTP_PASS',   '');      // SECRET
-define('SMTP_SECURE', 'tls');   // 'tls', 'ssl' or 'none'
+define('SMTP_HOST',   env('SMTP_HOST', 'mail.example.com'));
+define('SMTP_PORT',   env('SMTP_PORT', 587));
+define('SMTP_USER',   env('SMTP_USER', ''));
+define('SMTP_PASS',   env('SMTP_PASS', ''));      // SECRET
+define('SMTP_SECURE', env('SMTP_SECURE', 'tls'));   // 'tls', 'ssl' or 'none'
 
 // ---------------------------------------------------------------------------
-// 4. SMS  (Shanfix SMS)
+# 4. SMS  (Shanfix SMS)
 // ---------------------------------------------------------------------------
 /**
  * SMS_DRIVER options:
  *   shanfix - POST to the Shanfix SMS endpoint below
  *   log     - record only, send nothing (development)
  */
-define('SMS_ENABLED', true);
-define('SMS_DRIVER',  'log');           // 'shanfix' once the URL below is set
+define('SMS_ENABLED', env('SMS_ENABLED', true));
+define('SMS_DRIVER',  env('SMS_DRIVER', 'log'));           // 'shanfix' once the URL below is set
 
-define('SHANFIX_SMS_URL',      '');     // e.g. https://sms.example.co.ke/api/v1/send
-define('SHANFIX_SMS_KEY',      '');     // SECRET - your Shanfix SMS API key
-define('SHANFIX_SMS_SENDER',   'VEXIL');// approved alphanumeric sender id
-define('SHANFIX_SMS_USERNAME', '');     // only if your Shanfix install expects one
+define('SHANFIX_SMS_URL',      env('SHANFIX_SMS_URL', ''));     // e.g. https://sms.example.co.ke/api/v1/send
+define('SHANFIX_SMS_KEY',      env('SHANFIX_SMS_KEY', ''));     // SECRET - your Shanfix SMS API key
+define('SHANFIX_SMS_SENDER',   env('SHANFIX_SMS_SENDER', 'VEXIL')); // approved alphanumeric sender id
+define('SHANFIX_SMS_USERNAME', env('SHANFIX_SMS_USERNAME', '')); // only if your Shanfix install expects one
 
 // ---------------------------------------------------------------------------
 // 5. M-PESA  (Safaricom Daraja - STK Push / Lipa na M-Pesa Online)
@@ -89,28 +92,28 @@ define('SHANFIX_SMS_USERNAME', '');     // only if your Shanfix install expects 
  * certificate. Leave it empty to use <your site>/mpesa-callback.php, and
  * whitelist that exact URL in the Daraja portal.
  */
-define('MPESA_ENABLED',         true);
-define('MPESA_ENV',             'sandbox');  // 'production' or 'sandbox'
+define('MPESA_ENABLED',         env('MPESA_ENABLED', true));
+define('MPESA_ENV',             env('MPESA_ENV', 'sandbox'));  // 'production' or 'sandbox'
 
-define('MPESA_CONSUMER_KEY',    '');    // SECRET
-define('MPESA_CONSUMER_SECRET', '');    // SECRET
-define('MPESA_SHORTCODE',       '');    // your paybill or till number
-define('MPESA_PASSKEY',         '');    // SECRET - Lipa na M-Pesa Online passkey
-define('MPESA_TYPE',            'paybill'); // 'paybill' or 'till'
-define('MPESA_PARTY_B',         '');    // only for a till: head office store number
-define('MPESA_CALLBACK_URL',    '');    // leave empty to auto-detect
+define('MPESA_CONSUMER_KEY',    env('MPESA_CONSUMER_KEY', ''));    // SECRET
+define('MPESA_CONSUMER_SECRET', env('MPESA_CONSUMER_SECRET', '')); // SECRET
+define('MPESA_SHORTCODE',       env('MPESA_SHORTCODE', ''));       // your paybill or till number
+define('MPESA_PASSKEY',         env('MPESA_PASSKEY', ''));         // SECRET - Lipa na M-Pesa Online passkey
+define('MPESA_TYPE',            env('MPESA_TYPE', 'paybill'));     // 'paybill' or 'till'
+define('MPESA_PARTY_B',         env('MPESA_PARTY_B', ''));         // only for a till: head office store number
+define('MPESA_CALLBACK_URL',    env('MPESA_CALLBACK_URL', ''));    // leave empty to auto-detect
 
 // ---------------------------------------------------------------------------
 // 6. SECURITY / BEHAVIOUR
 // ---------------------------------------------------------------------------
-define('DEBUG', false);                // true only while developing
-define('SESSION_NAME', 'VEXILSESSID');
-define('LOGIN_MAX_ATTEMPTS', 6);       // per IP
-define('LOGIN_LOCKOUT_MINUTES', 15);
-define('PASSWORD_MIN_LENGTH', 8);
-define('RESET_TOKEN_HOURS', 2);
-define('MIN_DONOR_AGE', 18);
-define('MAX_DONOR_AGE', 45);
+define('DEBUG', env('DEBUG', false));                // true only while developing
+define('SESSION_NAME', env('SESSION_NAME', 'VEXILSESSID'));
+define('LOGIN_MAX_ATTEMPTS', env('LOGIN_MAX_ATTEMPTS', 6));       // per IP
+define('LOGIN_LOCKOUT_MINUTES', env('LOGIN_LOCKOUT_MINUTES', 15));
+define('PASSWORD_MIN_LENGTH', env('PASSWORD_MIN_LENGTH', 8));
+define('RESET_TOKEN_HOURS', env('RESET_TOKEN_HOURS', 2));
+define('MIN_DONOR_AGE', env('MIN_DONOR_AGE', 18));
+define('MAX_DONOR_AGE', env('MAX_DONOR_AGE', 45));
 
 // ---------------------------------------------------------------------------
 // Paths - do not edit below this line
