@@ -83,6 +83,8 @@ $siteName = setting('site_name', APP_NAME);
   </div>
 </footer>
 
+<?php require __DIR__ . '/appbar.php'; ?>
+
 <script src="<?= e(asset('js/main.js')) ?>" defer></script>
 </body>
 </html>

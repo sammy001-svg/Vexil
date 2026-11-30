@@ -972,8 +972,211 @@ legend {
   .statement__meta { text-align: left; }
 }
 
+/* ===========================================================================
+   TECH REFINEMENT LAYER
+   Sharper, more precise, product-like. Still flat fills only: no gradients,
+   no dark mode. Loaded last so it refines what is above it.
+   =========================================================================== */
+
+:root {
+  --mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+  --radius-sharp: 4px;
+}
+
+/* --- Monospace micro-label, the main "tech" signal ----------------------- */
+.kicker {
+  display: inline-flex; align-items: center; gap: .5rem;
+  font-family: var(--mono);
+  font-size: .72rem; font-weight: 600; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--primary);
+}
+.kicker::before {
+  content: ""; width: 14px; height: 2px; background-color: var(--primary); flex: none;
+}
+.kicker--light { color: #7FB2CE; }
+.kicker--light::before { background-color: #7FB2CE; }
+
+/* Tighter, more deliberate headings */
+h1, h2 { letter-spacing: -.025em; }
+.lede { max-width: 46ch; }
+
+/* Numbers should line up wherever they appear */
+.stats__value, .balance__value, .kpi__value, .cat__amount,
+.table td.num, .table th.num { font-variant-numeric: tabular-nums; }
+
+/* --- Compact section header --------------------------------------------- */
+.sec-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 1.5rem; flex-wrap: wrap;
+  padding-bottom: 1.1rem; margin-bottom: 2rem;
+  border-bottom: 1px solid var(--line);
+}
+.sec-head h2 { margin: .5rem 0 0; font-size: clamp(1.35rem, 1.1rem + 1vw, 1.9rem); }
+.sec-head p  { margin: .4rem 0 0; font-size: .95rem; max-width: 52ch; }
+
+/* ===================== HOMEPAGE CAROUSEL ================================= */
+.carousel { position: relative; background-color: var(--navy); overflow: hidden; }
+
+.carousel__track { position: relative; height: clamp(440px, 64vh, 640px); }
+
+.carousel__slide {
+  position: absolute; inset: 0;
+  opacity: 0; visibility: hidden;
+  transition: opacity .7s ease, visibility .7s ease;
+}
+.carousel__slide.is-active { opacity: 1; visibility: visible; }
+
+.carousel__img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; object-fit: cover;
+}
+/* Flat scrim for legibility. A solid fill, deliberately not a gradient. */
+.carousel__scrim { position: absolute; inset: 0; background-color: rgba(10, 32, 46, .62); }
+
+.carousel__inner {
+  position: relative; height: 100%;
+  display: flex; flex-direction: column; justify-content: center;
+  max-width: var(--wrap); margin-inline: auto; padding: 0 20px;
+}
+.carousel__content { max-width: 40rem; }
+.carousel__title {
+  color: #fff; margin: .7rem 0 .6rem;
+  font-size: clamp(1.9rem, 1.2rem + 3vw, 3.3rem); line-height: 1.1;
+}
+.carousel__text {
+  color: #CFDEE8; font-size: clamp(.98rem, .93rem + .25vw, 1.12rem);
+  max-width: 34rem; margin-bottom: 1.6rem;
+}
+.carousel__cta { display: flex; gap: .7rem; flex-wrap: wrap; }
+
+/* Controls */
+.carousel__nav {
+  position: absolute; bottom: 1.5rem; left: 0; right: 0;
+  max-width: var(--wrap); margin-inline: auto; padding: 0 20px;
+  display: flex; align-items: center; gap: 1rem; z-index: 3;
+}
+.carousel__dots { display: flex; gap: .45rem; }
+.carousel__dot {
+  width: 30px; height: 4px; padding: 0; border: 0; border-radius: 2px;
+  background-color: rgba(255,255,255,.3); cursor: pointer;
+  position: relative; overflow: hidden;
+}
+.carousel__dot.is-active { background-color: rgba(255,255,255,.45); }
+.carousel__dot.is-active::after {
+  content: ""; position: absolute; inset: 0;
+  background-color: #fff; transform-origin: left;
+  animation: carouselFill var(--carousel-duration, 6s) linear forwards;
+}
+.carousel.is-paused .carousel__dot.is-active::after { animation-play-state: paused; }
+@keyframes carouselFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.carousel__arrows { margin-left: auto; display: flex; gap: .45rem; }
+.carousel__arrow {
+  width: 38px; height: 38px; padding: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  background-color: rgba(255,255,255,.1); color: #fff;
+  border: 1px solid rgba(255,255,255,.28); border-radius: var(--radius-sharp);
+}
+.carousel__arrow:hover { background-color: rgba(255,255,255,.2); }
+
+.carousel__meta {
+  position: absolute; top: 1.3rem; right: 20px; z-index: 3;
+  font-family: var(--mono); font-size: .72rem; color: rgba(255,255,255,.65);
+  letter-spacing: .08em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel__slide { transition: none; }
+  .carousel__dot.is-active::after { animation: none; transform: scaleX(1); }
+}
+
+@media (max-width: 720px) {
+  .carousel__track { height: clamp(400px, 72vh, 520px); }
+  .carousel__nav { bottom: 1.1rem; }
+  .carousel__arrows { display: none; }
+  .carousel__cta .btn { flex: 1; min-width: 140px; justify-content: center; }
+}
+
+/* ===================== COMPACT PRICE ROWS (brief homepage) =============== */
+.tiers { border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background-color: var(--bg); }
+.tier {
+  display: grid; grid-template-columns: 1.6fr 1fr auto auto;
+  gap: 1.2rem; align-items: center;
+  padding: 1.15rem 1.4rem; border-bottom: 1px solid var(--line-soft);
+}
+.tier:last-child { border-bottom: 0; }
+.tier:hover { background-color: var(--bg-tint); }
+.tier--featured { background-color: var(--primary-100); }
+.tier--featured:hover { background-color: var(--primary-100); }
+.tier__name { font-weight: 650; color: var(--ink); font-size: 1rem; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.tier__desc { font-size: .86rem; color: var(--muted); margin-top: .15rem; }
+.tier__screen { font-size: .84rem; color: var(--body); }
+.tier__price { text-align: right; }
+.tier__amount { font-size: 1.45rem; font-weight: 750; color: var(--navy); letter-spacing: -.02em; line-height: 1; }
+.tier__per { display: block; font-size: .74rem; color: var(--muted); margin-top: .2rem; }
+.tier__fee { display: block; font-size: .74rem; color: var(--warn); margin-top: .2rem; }
+
+@media (max-width: 780px) {
+  .tier { grid-template-columns: 1fr auto; gap: .6rem 1rem; padding: 1.1rem 1.1rem; }
+  .tier__screen { display: none; }
+  .tier__price { text-align: right; }
+  .tier > .btn { grid-column: 1 / -1; width: 100%; justify-content: center; }
+}
+
+/* ===================== MOBILE APP BOTTOM BAR ============================= */
+.appbar { display: none; }
+
+@media (max-width: 860px) {
+  .appbar {
+    display: flex;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 90;
+    background-color: var(--bg);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -2px 10px rgba(12, 43, 62, .07);
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  .appbar__item {
+    flex: 1; min-width: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: .18rem; padding: .55rem .25rem .5rem;
+    font-size: .68rem; font-weight: 600; letter-spacing: .01em;
+    color: var(--muted); text-decoration: none; text-align: center;
+    border-top: 2px solid transparent;
+  }
+  .appbar__item:hover { text-decoration: none; color: var(--primary); }
+  .appbar__item.is-active { color: var(--primary); border-top-color: var(--primary); }
+  .appbar__item svg { width: 21px; height: 21px; }
+  .appbar__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+  /* The primary action stands out, like an app's main button. */
+  .appbar__item--cta { color: var(--primary); }
+  .appbar__item--cta svg {
+    background-color: var(--primary); color: #fff;
+    border-radius: 50%; padding: 4px; width: 26px; height: 26px;
+    margin-top: -2px;
+  }
+
+  .appbar__count {
+    position: absolute; transform: translate(12px, -6px);
+    background-color: var(--us-red); color: #fff;
+    font-size: .6rem; font-weight: 700; line-height: 1;
+    min-width: 15px; height: 15px; border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center; padding: 0 4px;
+  }
+
+  /* Keep the bar from covering page content. Scoped with :has() so the admin
+     area, which has no app bar, does not get dead space at the bottom. */
+  body:has(.appbar) { padding-bottom: 62px; }
+  .site-footer { margin-bottom: 0; }
+}
+
+@media (max-width: 860px) and (display-mode: standalone) {
+  body:has(.appbar) { padding-bottom: 74px; }
+}
+
 /* Print */
 @media print {
+  .appbar, .carousel__nav { display: none !important; }
   .topbar, .site-header, .site-footer, .side, .nav-toggle, .cta-band,
   .next-action, .phead__actions, .no-print { display: none !important; }
   body { background-color: #fff; color: #000; font-size: 11pt; }

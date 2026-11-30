@@ -30,6 +30,28 @@ function pexels($id, $w = 1200)
 function photo_manifest()
 {
     return array(
+        // --- Homepage carousel (wide, autoplaying) ---------------------------
+        'slide-lab' => array(
+            'remote' => pexels(9243745, 1800),
+            'alt'    => 'Two laboratory scientists in protective equipment examining sample tubes',
+            'credit' => 'Pexels - Mikhail Nilov',
+        ),
+        'slide-clinic' => array(
+            'remote' => pexels(7579831, 1800),
+            'alt'    => 'Clinician reviewing results with a patient in a bright consulting room',
+            'credit' => 'Pexels - Tima Miroshnichenko',
+        ),
+        'slide-city' => array(
+            'remote' => pexels(29069344, 1800),
+            'alt'    => 'The Nairobi skyline, where the Vexil collection suite operates',
+            'credit' => 'Pexels',
+        ),
+        'slide-science' => array(
+            'remote' => pexels(8533041, 1800),
+            'alt'    => 'Researchers working with laboratory equipment',
+            'credit' => 'Pexels - Mikhail Nilov',
+        ),
+
         // --- Hero and section imagery ---------------------------------------
         'hero' => array(
             'remote' => pexels(9243745, 1600),

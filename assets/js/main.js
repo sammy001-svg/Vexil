@@ -151,6 +151,107 @@
     });
   }
 
+  /* ------------------------------------------------- homepage carousel -- */
+  function initCarousel() {
+    var root = document.querySelector('[data-carousel]');
+    if (!root) { return; }
+
+    var slides = Array.prototype.slice.call(root.querySelectorAll('.carousel__slide'));
+    var dots   = Array.prototype.slice.call(root.querySelectorAll('.carousel__dot'));
+    var live   = root.querySelector('[data-carousel-count]');
+    if (slides.length < 2) { return; }
+
+    var index    = 0;
+    var timer    = null;
+    var duration = parseInt(root.getAttribute('data-duration'), 10) || 6000;
+    var reduced  = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function show(next, restart) {
+      index = (next + slides.length) % slides.length;
+      slides.forEach(function (s, i) {
+        var on = i === index;
+        s.classList.toggle('is-active', on);
+        s.setAttribute('aria-hidden', on ? 'false' : 'true');
+      });
+      dots.forEach(function (d, i) {
+        var on = i === index;
+        d.classList.toggle('is-active', on);
+        d.setAttribute('aria-selected', on ? 'true' : 'false');
+        // Restart the progress animation on the newly active dot.
+        if (on && restart !== false) {
+          var clone = d.cloneNode(true);
+          d.parentNode.replaceChild(clone, d);
+          dots[i] = clone;
+          bindDot(clone, i);
+        }
+      });
+      if (live) { live.textContent = (index + 1) + ' / ' + slides.length; }
+    }
+
+    function bindDot(dot, i) {
+      dot.addEventListener('click', function () { stop(); show(i); start(); });
+    }
+
+    function next() { show(index + 1); }
+    function prev() { show(index - 1); }
+
+    function start() {
+      if (reduced) { return; }
+      stop();
+      root.classList.remove('is-paused');
+      timer = window.setInterval(next, duration);
+    }
+    function stop() {
+      if (timer) { window.clearInterval(timer); timer = null; }
+      root.classList.add('is-paused');
+    }
+
+    dots.forEach(bindDot);
+
+    var nextBtn = root.querySelector('[data-carousel-next]');
+    var prevBtn = root.querySelector('[data-carousel-prev]');
+    if (nextBtn) { nextBtn.addEventListener('click', function () { stop(); next(); start(); }); }
+    if (prevBtn) { prevBtn.addEventListener('click', function () { stop(); prev(); start(); }); }
+
+    // Pause while the visitor is interacting or reading.
+    root.addEventListener('mouseenter', stop);
+    root.addEventListener('mouseleave', start);
+    root.addEventListener('focusin', stop);
+    root.addEventListener('focusout', start);
+
+    // Do not animate in a background tab.
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { stop(); } else { start(); }
+    });
+
+    // Keyboard, when the carousel has focus.
+    root.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowRight') { ev.preventDefault(); stop(); next(); start(); }
+      if (ev.key === 'ArrowLeft')  { ev.preventDefault(); stop(); prev(); start(); }
+    });
+
+    // Swipe on touch devices.
+    var startX = null;
+    root.addEventListener('touchstart', function (ev) {
+      startX = ev.touches[0].clientX;
+      stop();
+    }, { passive: true });
+    root.addEventListener('touchend', function (ev) {
+      if (startX === null) { return; }
+      var dx = ev.changedTouches[0].clientX - startX;
+      if (Math.abs(dx) > 45) { dx < 0 ? next() : prev(); }
+      startX = null;
+      start();
+    });
+
+    show(0, false);
+    if (reduced) {
+      root.classList.add('is-paused');
+    } else {
+      start();
+    }
+  }
+
   /* ------------------------------------------------------- bootstrap ---- */
   function ready(fn) {
     if (document.readyState !== 'loading') { fn(); }
@@ -168,5 +269,6 @@
     initAutoFilters();
     initCategoryEcho();
     initFlashDismiss();
+    initCarousel();
   });
 }());
