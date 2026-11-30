@@ -1300,9 +1300,153 @@ h1, h2 { letter-spacing: -.025em; }
   body:has(.appbar) { padding-bottom: 74px; }
 }
 
+/* ===========================================================================
+   WALLET BRIEF - 3D CARD
+   Real 3D: the card lives in a perspective space and is rotated on two axes
+   by pointer position, with its contents raised on the Z axis so they part
+   from the surface. Depth comes from transforms and shadow, not gradients.
+   =========================================================================== */
+
+.wallet-brief {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  margin-bottom: 1.6rem;
+}
+
+/* The stage owns the perspective; the card rotates inside it. */
+.wcard-stage { perspective: 1100px; perspective-origin: 50% 40%; }
+
+.wcard {
+  position: relative;
+  aspect-ratio: 1.586 / 1;          /* ISO/IEC 7810 ID-1, like a bank card */
+  padding: 1.25rem 1.35rem;
+  border-radius: 14px;
+  background-color: var(--navy);
+  color: #fff;
+  transform-style: preserve-3d;
+  transform:
+    rotateX(var(--rx, 0deg))
+    rotateY(var(--ry, 0deg))
+    translateZ(0);
+  transition: transform .35s cubic-bezier(.22, .61, .36, 1), box-shadow .35s ease;
+  box-shadow: 0 10px 28px rgba(12, 43, 62, .20), 0 2px 6px rgba(12, 43, 62, .12);
+  will-change: transform;
+  cursor: default;
+}
+.wcard.is-tilting { transition: transform .08s linear, box-shadow .35s ease; }
+.wcard:hover { box-shadow: 0 20px 44px rgba(12, 43, 62, .28), 0 3px 8px rgba(12, 43, 62, .14); }
+
+/* Everything inside sits above the surface, which is what sells the depth. */
+.wcard__face { transform: translateZ(26px); transform-style: preserve-3d; height: 100%;
+               display: flex; flex-direction: column; }
+
+.wcard__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.wcard__brand {
+  font-family: var(--mono); font-size: .7rem; letter-spacing: .16em;
+  text-transform: uppercase; color: #8FA9BA;
+}
+.wcard__chip {
+  width: 34px; height: 25px; border-radius: 5px;
+  background-color: #C9A227; border: 1px solid #A9802B;
+  transform: translateZ(10px);
+  position: relative; flex: none;
+}
+.wcard__chip::before, .wcard__chip::after {
+  content: ""; position: absolute; left: 4px; right: 4px; height: 1px;
+  background-color: rgba(0,0,0,.25);
+}
+.wcard__chip::before { top: 8px; } .wcard__chip::after { top: 16px; }
+
+.wcard__label {
+  font-family: var(--mono); font-size: .62rem; letter-spacing: .14em;
+  text-transform: uppercase; color: #7D9AAC; margin-top: auto;
+}
+.wcard__amount {
+  font-size: clamp(1.7rem, 1.3rem + 1.6vw, 2.3rem);
+  font-weight: 750; letter-spacing: -.025em; line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  transform: translateZ(18px);
+  margin-top: .15rem;
+}
+.wcard__foot {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 1rem; margin-top: .9rem;
+  border-top: 1px solid rgba(255,255,255,.14); padding-top: .75rem;
+}
+.wcard__ref {
+  font-family: var(--mono); font-size: .82rem; letter-spacing: .08em; color: #D4E2EB;
+}
+.wcard__tier { font-size: .72rem; color: #8FA9BA; margin-top: .15rem; }
+.wcard__flags { display: flex; gap: .3rem; transform: translateZ(8px); }
+.wcard__flags .flag { width: 24px; height: 16px; border-color: rgba(255,255,255,.35); }
+
+/* The two national colours, as a card stripe. */
+.wcard__stripe {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 5px;
+  border-radius: 0 0 14px 14px; overflow: hidden; display: flex;
+}
+.wcard__stripe i { flex: 1; }
+.wcard__stripe i:first-child { background-color: var(--us-red); }
+.wcard__stripe i:last-child  { background-color: var(--ke-green); }
+
+/* --- Breakdown beside the card ------------------------------------------- */
+.wbits { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.wbit {
+  background-color: var(--bg); border: 1px solid var(--line);
+  border-left: 3px solid var(--line); border-radius: var(--radius);
+  padding: .8rem .9rem;
+}
+.wbit--pending   { border-left-color: var(--warn); }
+.wbit--available { border-left-color: var(--ok); }
+.wbit--paid      { border-left-color: var(--navy); }
+.wbit--lifetime  { border-left-color: var(--gold); }
+.wbit__label {
+  font-family: var(--mono); font-size: .62rem; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--muted);
+}
+.wbit__value {
+  display: block; margin-top: .25rem; font-size: 1.12rem; font-weight: 700;
+  color: var(--navy); letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+}
+.wbit__note { display: block; margin-top: .1rem; font-size: .72rem; color: var(--muted); }
+
+/* --- Copy-to-clipboard ---------------------------------------------------- */
+.copy-btn {
+  display: inline-flex; align-items: center; gap: .3rem;
+  background: none; border: 0; padding: .1rem .25rem; cursor: pointer;
+  color: inherit; font: inherit; font-size: .78rem; opacity: .7;
+  border-radius: 3px;
+}
+.copy-btn:hover { opacity: 1; background-color: rgba(255,255,255,.12); }
+.copy-btn.is-done { opacity: 1; color: #7FD8A4; }
+
+/* --- Subtle depth on hover for ordinary panels ---------------------------- */
+.lift { transition: transform .22s ease, box-shadow .22s ease; }
+.lift:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+
+@media (max-width: 900px) {
+  .wallet-brief { grid-template-columns: 1fr; }
+  .wcard-stage { max-width: 380px; }
+}
+@media (max-width: 420px) {
+  .wbits { grid-template-columns: 1fr 1fr; }
+  .wbit { padding: .65rem .7rem; }
+  .wbit__value { font-size: 1rem; }
+}
+
+/* Motion is decoration here: switch it off when asked to. */
+@media (prefers-reduced-motion: reduce) {
+  .wcard, .wcard.is-tilting { transition: none; transform: none !important; }
+  .lift { transition: none; }
+  .lift:hover { transform: none; }
+}
+
 /* Print */
 @media print {
-  .appbar, .carousel__nav { display: none !important; }
+  .appbar, .carousel__nav, .copy-btn { display: none !important; }
+  .wcard { box-shadow: none; transform: none !important; }
   .topbar, .site-header, .site-footer, .side, .nav-toggle, .cta-band,
   .next-action, .phead__actions, .no-print { display: none !important; }
   body { background-color: #fff; color: #000; font-size: 11pt; }

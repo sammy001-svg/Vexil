@@ -222,41 +222,124 @@ require_once __DIR__ . '/../includes/header.php';
           </div>
         </div>
 
-        <?php /* =============================================== balances === */ ?>
-        <?php if ($approved || $bal['entries'] > 0): ?>
-          <div class="balances">
-            <div class="balance balance--pending">
-              <span class="balance__label">Pending</span>
-              <span class="balance__value"><?= e(money($bal['pending'])) ?></span>
-              <span class="balance__note">Booked, not yet collected</span>
+        <?php /* ========================================== wallet brief === */ ?>
+        <?php if ($approved || $bal['entries'] > 0):
+          $recentTx = transactions_for_user($me['id'], 3); ?>
+
+          <div class="wallet-brief">
+
+            <!-- Card sits in a perspective stage and tilts toward the pointer. -->
+            <div class="wcard-stage">
+              <div class="wcard" data-tilt="8" role="img"
+                   aria-label="Available balance <?= e(money($bal['available'])) ?>, donor reference <?= e(donor_ref($me)) ?>">
+                <div class="wcard__face">
+                  <div class="wcard__top">
+                    <div>
+                      <div class="wcard__brand"><?= e(setting('site_name', APP_NAME)) ?> Donor</div>
+                      <div class="wcard__flags" style="margin-top:.5rem">
+                        <img class="flag" src="<?= e(asset('img/flags/us.svg')) ?>" alt="" width="24" height="16">
+                        <img class="flag" src="<?= e(asset('img/flags/ke.svg')) ?>" alt="" width="24" height="16">
+                      </div>
+                    </div>
+                    <div class="wcard__chip" aria-hidden="true"></div>
+                  </div>
+
+                  <div class="wcard__label">Available to withdraw</div>
+                  <div class="wcard__amount"
+                       data-countup="<?= e(number_format($bal['available'] / 100, 2, '.', '')) ?>"
+                       data-prefix="<?= e(CURRENCY_SYMBOL) ?>"><?= e(money($bal['available'])) ?></div>
+
+                  <div class="wcard__foot">
+                    <div>
+                      <div class="wcard__ref"><?= e(donor_ref($me)) ?></div>
+                      <div class="wcard__tier"><?= e($cat ? $cat['name'] : 'Donor') ?></div>
+                    </div>
+                    <button class="copy-btn" type="button" data-copy="<?= e(donor_ref($me)) ?>"
+                            aria-label="Copy your donor reference">
+                      <?= icon('doc', 14) ?><span data-copy-label>Copy</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="wcard__stripe" aria-hidden="true"><i></i><i></i></div>
+              </div>
             </div>
-            <div class="balance balance--available">
-              <span class="balance__label">Available</span>
-              <span class="balance__value"><?= e(money($bal['available'])) ?></span>
-              <span class="balance__note">Ready to withdraw</span>
-            </div>
-            <div class="balance balance--paid">
-              <span class="balance__label">Paid out</span>
-              <span class="balance__value"><?= e(money($bal['paid'])) ?></span>
-              <span class="balance__note"><?= $completed ?> completed session<?= $completed === 1 ? '' : 's' ?></span>
-            </div>
-            <div class="balance balance--lifetime">
-              <span class="balance__label">Lifetime</span>
-              <span class="balance__value"><?= e(money($bal['lifetime'])) ?></span>
-              <span class="balance__note">Earned to date</span>
+
+            <!-- Breakdown and quick actions -->
+            <div>
+              <div class="wbits mb-2">
+                <div class="wbit wbit--pending">
+                  <span class="wbit__label">Pending</span>
+                  <span class="wbit__value"
+                        data-countup="<?= e(number_format($bal['pending'] / 100, 2, '.', '')) ?>"
+                        data-prefix="<?= e(CURRENCY_SYMBOL) ?>"><?= e(money($bal['pending'])) ?></span>
+                  <span class="wbit__note">Booked, not collected</span>
+                </div>
+                <div class="wbit wbit--available">
+                  <span class="wbit__label">Available</span>
+                  <span class="wbit__value"
+                        data-countup="<?= e(number_format($bal['available'] / 100, 2, '.', '')) ?>"
+                        data-prefix="<?= e(CURRENCY_SYMBOL) ?>"><?= e(money($bal['available'])) ?></span>
+                  <span class="wbit__note">Ready to withdraw</span>
+                </div>
+                <div class="wbit wbit--paid">
+                  <span class="wbit__label">Paid out</span>
+                  <span class="wbit__value"
+                        data-countup="<?= e(number_format($bal['paid'] / 100, 2, '.', '')) ?>"
+                        data-prefix="<?= e(CURRENCY_SYMBOL) ?>"><?= e(money($bal['paid'])) ?></span>
+                  <span class="wbit__note"><?= $completed ?> session<?= $completed === 1 ? '' : 's' ?> done</span>
+                </div>
+                <div class="wbit wbit--lifetime">
+                  <span class="wbit__label">Lifetime</span>
+                  <span class="wbit__value"
+                        data-countup="<?= e(number_format($bal['lifetime'] / 100, 2, '.', '')) ?>"
+                        data-prefix="<?= e(CURRENCY_SYMBOL) ?>"><?= e(money($bal['lifetime'])) ?></span>
+                  <span class="wbit__note">Earned to date</span>
+                </div>
+              </div>
+
+              <div class="btn-row mb-2">
+                <?php if ($bal['available'] > 0): ?>
+                  <a class="btn btn--sm" href="<?= e(url('account/wallet.php')) ?>">
+                    <?= icon('money', 15) ?> Withdraw <?= e(money($bal['available'])) ?>
+                  </a>
+                <?php else: ?>
+                  <a class="btn btn--outline btn--sm" href="<?= e(url('account/wallet.php')) ?>">
+                    <?= icon('money', 15) ?> Open wallet
+                  </a>
+                <?php endif; ?>
+                <a class="btn btn--ghost btn--sm" href="<?= e(url('account/statement.php')) ?>">
+                  <?= icon('print', 15) ?> Statement
+                </a>
+              </div>
+
+              <?php if ($recentTx): ?>
+                <div class="panel lift">
+                  <div class="panel__head">
+                    <h2>Latest entries</h2>
+                    <a href="<?= e(url('account/wallet.php')) ?>" style="font-size:.85rem">Full ledger</a>
+                  </div>
+                  <div class="table-wrap">
+                    <table class="table">
+                      <tbody>
+                        <?php foreach ($recentTx as $t): ?>
+                          <tr>
+                            <td>
+                              <span class="table__primary"><?= e(excerpt($t['description'], 42)) ?></span>
+                              <span class="table__sub"><?= e(fmt_date($t['created_at'], 'j M Y')) ?></span>
+                            </td>
+                            <td><?= badge($t['status']) ?></td>
+                            <td class="num" style="font-weight:650;color:<?= $t['direction'] === 'credit' ? 'var(--ok)' : 'var(--bad)' ?>">
+                              <?= $t['direction'] === 'credit' ? '+' : '&minus;' ?><?= e(money($t['amount_cents'])) ?>
+                            </td>
+                          </tr>
+                        <?php endforeach; ?>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              <?php endif; ?>
             </div>
           </div>
-
-          <?php if ($bal['available'] > 0): ?>
-            <div class="btn-row mb-2" style="margin-top:-.6rem">
-              <a class="btn btn--sm" href="<?= e(url('account/wallet.php')) ?>">
-                <?= icon('money', 15) ?> Withdraw <?= e(money($bal['available'])) ?>
-              </a>
-              <a class="btn btn--ghost btn--sm" href="<?= e(url('account/statement.php')) ?>">
-                <?= icon('print', 15) ?> Print statement
-              </a>
-            </div>
-          <?php endif; ?>
         <?php endif; ?>
 
         <?php /* ========================================== apply options === */ ?>
