@@ -980,6 +980,125 @@ legend {
 }
 
 /* ===========================================================================
+   MOBILE CHROME
+   On a phone the page had three stacked bars before any content: the
+   USA/Kenya strip wrapping over three rows, the logo row, and a separate
+   row of Sign in / Become a Donor buttons. Together they ate close to half
+   the screen, and the bottom app bar already carries those two actions.
+   =========================================================================== */
+@media (max-width: 860px) {
+
+  /* Utility strip: keep the two flags as a brand signal, drop everything
+     else. The telephone numbers and addresses are all in the footer. */
+  .topbar { font-size: .74rem; }
+  .topbar .wrap {
+    min-height: 32px;
+    justify-content: center;
+    gap: .5rem;
+    padding-block: .25rem;
+  }
+  .topbar__set:last-child { display: none; }           /* phone + email */
+  .topbar__set .topbar__item:not(.flagpair) { display: none; } /* "Collection suite: ..." */
+  .topbar__set { gap: .6rem; }
+  .flagpair__label { font-size: .68rem; }
+
+  /* Header becomes a single tidy row: brand on the left, menu on the right.
+     The sign-in and join actions live in the bottom app bar instead. */
+  .site-header .wrap { min-height: 56px; gap: .75rem; }
+  .header-actions { display: none; }
+  .brand__mark { width: 32px; height: 32px; }
+  .brand__name { font-size: 1.08rem; }
+  .brand__sub  { font-size: .58rem; }
+  .nav-toggle { width: 40px; height: 38px; }
+}
+
+/* --- Carousel on a phone -------------------------------------------------- */
+@media (max-width: 560px) {
+  .carousel__track { height: auto; min-height: 0; }
+  .carousel__slide { position: relative; }
+  .carousel__slide:not(.is-active) { display: none; }
+
+  .carousel__inner { padding-block: 2.6rem 4.2rem; }
+  .carousel__title {
+    font-size: clamp(1.55rem, 1.2rem + 2.6vw, 2rem);
+    margin: .6rem 0 .5rem;
+  }
+  .carousel__text {
+    font-size: .95rem;
+    margin-bottom: 1.3rem;
+    /* Three lines is plenty on a phone; the full story is a tap away. */
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Buttons were sharing a row and breaking "Apply to become a donor"
+     across three lines. Stack them full width instead. */
+  .carousel__cta { flex-direction: column; gap: .55rem; }
+  .carousel__cta .btn { width: 100%; justify-content: center; }
+  .carousel__cta .btn--lg { padding-block: .78rem; font-size: .95rem; }
+
+  .carousel__nav { bottom: .9rem; }
+  .carousel__meta { top: .9rem; right: 16px; font-size: .68rem; }
+}
+
+/* --- Stats read better as two tidy columns than four cramped ones --------- */
+@media (max-width: 560px) {
+  .stats { grid-template-columns: 1fr 1fr; }
+  .stats__item { padding: 1rem .9rem; }
+  .stats__label { font-size: .76rem; line-height: 1.35; }
+}
+
+/* --- Wide comparison table ------------------------------------------------
+   Seven columns crushed into a phone turned every cell into a column of
+   single words. Drop the detail columns and keep what someone is actually
+   scanning for: which package, what it pays, and how to apply. The full
+   detail is in the per-package sections directly below it. */
+@media (max-width: 720px) {
+  .table--compare th:nth-child(2),  /* screening level   */
+  .table--compare td:nth-child(2),
+  .table--compare th:nth-child(5),  /* sessions a month  */
+  .table--compare td:nth-child(5),
+  .table--compare th:nth-child(6),  /* monthly potential */
+  .table--compare td:nth-child(6) { display: none; }
+
+  .table--compare th, .table--compare td { padding: .7rem .6rem; }
+  .table--compare .table__sub { display: none; }
+  .table--compare .table__primary { font-size: .92rem; }
+}
+
+/* --- Overflow containment -------------------------------------------------
+   Grid and flex children default to min-width:auto, so a child that scrolls
+   horizontally (the portal tab bar, the progress stepper, a wide table)
+   stretches its parent instead of scrolling inside it, and the whole page
+   ends up wider than the phone. Letting these shrink fixes it at the source. */
+.portal-grid > *,
+.admin-cols > *,
+.grid > *,
+.split > * { min-width: 0; }
+
+.panel, .panel__body, .card, .side, .tier > * { min-width: 0; }
+.stepper, .side__nav, .table-wrap { max-width: 100%; }
+
+/* Long unbroken strings (references, emails) must not push the layout out. */
+.donor-card__name, .donor-card__handle,
+.notes__body, .table__sub, .person__meta { overflow-wrap: anywhere; }
+
+/* --- Page banners are shouting on a phone -------------------------------- */
+@media (max-width: 620px) {
+  .page-head { padding-block: 1.6rem 1.5rem; }
+  .page-head h1 { font-size: 1.5rem; }
+  .page-head p { font-size: .9rem; }
+  .crumbs { font-size: .78rem; margin-bottom: .5rem; }
+
+  .section { padding-block: 2.4rem; }
+  .section--tight { padding-block: 1.8rem; }
+  .sec-head { margin-bottom: 1.4rem; padding-bottom: .9rem; }
+  .cta-band .wrap { padding-block: 2.2rem; }
+  .cta-band .btn { width: 100%; justify-content: center; }
+  .btn-row { width: 100%; }
+}
+
+/* ===========================================================================
    TECH REFINEMENT LAYER
    Sharper, more precise, product-like. Still flat fills only: no gradients,
    no dark mode. Loaded last so it refines what is above it.

@@ -27,44 +27,41 @@ require_once __DIR__ . '/includes/header.php';
         <h2>At a glance</h2>
         <span class="muted" style="font-size:.86rem">All amounts in <?= e(CURRENCY) ?>, per approved collection</span>
       </div>
-      <div class="table-wrap">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Category</th>
-              <th>Screening</th>
-              <th class="num">Rate per collection</th>
-              <th class="num">Registration fee</th>
-              <th class="num">Sessions / month</th>
-              <th class="num">Potential per month</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <?php foreach ($categories as $cat): ?>
-              <tr>
-                <td>
-                  <span class="table__primary"><?= e($cat['name']) ?></span>
-                  <?php if ((int) $cat['is_featured']): ?> <?= badge('approved', 'Popular') ?><?php endif; ?>
-                  <span class="table__sub"><?= e(excerpt($cat['tagline'], 64)) ?></span>
-                </td>
-                <td><?= e($cat['screening_level']) ?></td>
-                <td class="num"><span class="table__primary"><?= e(money_short($cat['price_cents'])) ?></span></td>
-                <td class="num">
-                  <?php $tFee = category_fee_kes($cat); ?>
-                  <?= (setting('fee_required', '1') === '1' && $tFee > 0)
-                      ? e(kes($tFee))
-                      : '<span class="muted">none</span>' ?>
-                </td>
-                <td class="num">up to <?= (int) $cat['monthly_cap'] ?></td>
-                <td class="num"><?= e(money_short($cat['price_cents'] * $cat['monthly_cap'])) ?></td>
-                <td class="num">
-                  <a class="btn btn--sm" href="<?= e(url('register.php?category=' . urlencode($cat['slug']))) ?>">Apply</a>
-                </td>
-              </tr>
-            <?php endforeach; ?>
-          </tbody>
-        </table>
+      <!-- Compact rows rather than a seven-column table: the same component
+           the homepage uses, which reflows properly on a phone. -->
+      <div class="tiers" style="border:0;border-radius:0">
+        <?php foreach ($categories as $cat):
+          $tFee = category_fee_kes($cat); ?>
+          <div class="tier<?= (int) $cat['is_featured'] ? ' tier--featured' : '' ?>">
+            <div>
+              <div class="tier__name">
+                <?= e($cat['name']) ?>
+                <?php if ((int) $cat['is_featured']): ?>
+                  <span class="badge badge--info">Popular</span>
+                <?php endif; ?>
+              </div>
+              <div class="tier__desc"><?= e(excerpt($cat['tagline'], 72)) ?></div>
+            </div>
+
+            <div class="tier__screen">
+              <?= e($cat['screening_level']) ?>
+              <span style="display:block;color:var(--muted);font-size:.78rem;margin-top:.2rem">
+                up to <?= (int) $cat['monthly_cap'] ?> sessions / month
+              </span>
+            </div>
+
+            <div class="tier__price">
+              <span class="tier__amount"><?= e(money_short($cat['price_cents'])) ?></span>
+              <span class="tier__per">per collection</span>
+              <?php if (setting('fee_required', '1') === '1' && $tFee > 0): ?>
+                <span class="tier__fee"><?= e(kes($tFee)) ?> registration fee</span>
+              <?php endif; ?>
+            </div>
+
+            <a class="btn btn--sm<?= (int) $cat['is_featured'] ? '' : ' btn--outline' ?>"
+               href="<?= e(url('register.php?category=' . urlencode($cat['slug']))) ?>">Apply</a>
+          </div>
+        <?php endforeach; ?>
       </div>
       <div class="panel__foot muted">
         Monthly potential assumes every scheduled session is attended and every sample is approved.

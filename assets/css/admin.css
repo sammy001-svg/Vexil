@@ -183,3 +183,44 @@ body.admin { background-color: var(--bg-alt); }
 .mono-sm { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: .8rem; color: var(--muted); }
 
 .log-line { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: .78rem; color: var(--body); }
+
+/* ===========================================================================
+   ADMIN ON A PHONE
+   Placed last on purpose: these override the base rules above, which are
+   declared after the earlier media query and would otherwise win.
+   =========================================================================== */
+@media (max-width: 1020px) {
+  /* Collapsed, the rail is only the brand bar. The flags, the staff details
+     and Sign out ride with the menu instead of stacking 400px of chrome
+     above the dashboard. */
+  .admin-side__flags,
+  .admin-side__foot { display: none; }
+  .admin-side.is-open .admin-side__flags { display: flex; }
+  .admin-side.is-open .admin-side__foot  { display: block; }
+  .admin-side__brand { padding: .8rem 1.1rem; }
+  .admin-side__brand .brand__mark { width: 30px; height: 30px; }
+  .admin-side__brand .brand__name { font-size: 1.02rem; }
+}
+
+@media (max-width: 720px) {
+  /* Two tiles a row reads far better than six full-width slabs. */
+  .kpis { grid-template-columns: 1fr 1fr; gap: .7rem; margin-bottom: 1.1rem; }
+  .kpi  { padding: .85rem .9rem; }
+  .kpi__label { font-size: .64rem; letter-spacing: .06em; }
+  .kpi__value { font-size: 1.2rem; margin-top: .25rem; }
+  .kpi__note, .kpi a { font-size: .7rem; }
+
+  .admin-body { padding: 1rem; }
+  .admin-top  { padding: .7rem 1rem; }
+  .admin-top__title { font-size: 1rem; }
+  .admin-top__who { display: none; }
+
+  .toolbar h2 { font-size: 1.02rem; }
+  .filters { padding: .8rem 1rem; gap: .5rem; }
+  .filters .field { flex: 1 1 140px; margin: 0; }
+  .filters .input, .filters .select { min-width: 0; width: 100%; }
+
+  .admin-cols { gap: 1rem; }
+  .panel__head { padding: .9rem 1rem; }
+  .admin-body .table th, .admin-body .table td { padding: .6rem .55rem; }
+}
