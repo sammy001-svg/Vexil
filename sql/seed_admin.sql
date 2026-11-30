@@ -1,66 +1,86 @@
 -- ===========================================================================
---  VEXIL - administrator seed (TEMPLATE)
+--  VEXIL - administrator seed
 -- ===========================================================================
 --
---  Passwords are stored as bcrypt hashes. You cannot write one by hand, and
---  this file deliberately does NOT ship with a working password: this
---  repository is public, and a default admin credential in it would be a live
---  way into every Vexil site that ever ran this file.
+--  Creates the first administrator so you can sign in to /admin/.
+--  Unlike most SQL in this repository, this file is meant to be RUN, not
+--  read: import it in cPanel > phpMyAdmin > SQL, or from a shell with
 --
---  Generate your own statement instead. From the project folder:
+--      mysql -u YOURUSER -p YOURDATABASE < sql/seed_admin.sql
 --
---      php tools/seed-admin.php --sql \
---          --username=youradmin \
---          --email=you@yourdomain.com \
---          --name="Your Name"
+--  Safe to run twice: the ON DUPLICATE KEY clause resets the account back to
+--  the default rather than creating a second one.
 --
---  That prints a ready-to-run INSERT with a real hash, plus the plaintext
---  password once. Paste the INSERT into cPanel > phpMyAdmin > SQL, write the
---  password down, then sign in at /admin/login.php and change it.
+--  ---------------------------------------------------------------------
+--   SIGN IN WITH        username : admin
+--                       password : VexilAdmin#2026
+--  ---------------------------------------------------------------------
 --
---  If you have command-line access to the server, skip the SQL entirely:
+--  THAT PASSWORD IS PUBLIC. It is printed above, in a repository anyone can
+--  read. It is only safe because `must_change_password` is set to 1 below:
+--  the account cannot reach a single admin page until the password has been
+--  replaced. Your first sign-in goes straight to the change screen.
 --
---      php tools/seed-admin.php --random --username=youradmin --email=you@yourdomain.com
+--  Even so, do not leave a freshly seeded site reachable on the internet
+--  before you have signed in once and set your own password.
 --
---  which creates the account and prints a strong random password.
+--  PREFER NOT TO USE A PUBLISHED PASSWORD AT ALL?
+--  Generate a private one, which never touches this repository:
 --
---  Resetting a locked-out administrator:
+--      php tools/seed-admin.php --random
+--          creates the account and prints a strong password once
 --
---      php tools/seed-admin.php --update --random --username=youradmin
+--      php tools/seed-admin.php --sql --random
+--          prints an INSERT like the one below with your own hash, for
+--          servers where you only have phpMyAdmin
+--
+--  REQUIREMENTS
+--  Run sql/schema.sql first, plus sql/migrations/002_force_password_change.sql
+--  (or just open /install.php, which applies everything in order).
 --
 -- ===========================================================================
 
+SET NAMES utf8mb4;
+
+INSERT INTO `users`
+  (`username`, `email`, `password_hash`, `full_name`, `role`, `status`,
+   `donor_status`, `must_apply`, `has_logged_in`, `must_change_password`)
+VALUES
+  ('admin',
+   'admin@vexil.local',
+   -- bcrypt hash of: VexilAdmin#2026
+   '$2y$10$uRsm/eQTrDTkKzNI1wAYru/b6yNVl5QNAjNMQCxIZoUKdPbeTg/t6',
+   'Vexil Administrator',
+   'admin', 'active', 'none', 0, 0, 1)
+ON DUPLICATE KEY UPDATE
+  `password_hash`        = VALUES(`password_hash`),
+  `full_name`            = VALUES(`full_name`),
+  `role`                 = 'admin',
+  `status`               = 'active',
+  `must_change_password` = 1;
+
 
 -- ---------------------------------------------------------------------------
--- Template. Replace the three placeholders before running.
--- PASTE_BCRYPT_HASH_HERE must come from tools/seed-admin.php --sql
+-- Confirm it worked. Should return one row, with must_change_password = 1.
 -- ---------------------------------------------------------------------------
-
--- INSERT INTO `users`
---   (`username`, `email`, `password_hash`, `full_name`, `role`, `status`,
---    `donor_status`, `must_apply`, `has_logged_in`)
--- VALUES
---   ('CHANGE_USERNAME',
---    'CHANGE_EMAIL',
---    'PASTE_BCRYPT_HASH_HERE',
---    'CHANGE_FULL_NAME',
---    'admin', 'active', 'none', 0, 0)
--- ON DUPLICATE KEY UPDATE
---   `password_hash` = VALUES(`password_hash`),
---   `role`          = 'admin',
---   `status`        = 'active';
+SELECT `id`, `username`, `email`, `role`, `status`, `must_change_password`
+  FROM `users`
+ WHERE `username` = 'admin';
 
 
--- ---------------------------------------------------------------------------
--- Useful one-liners
--- ---------------------------------------------------------------------------
+-- ===========================================================================
+--  Useful one-liners, commented out on purpose.
+-- ===========================================================================
 
 -- Who currently has access?
 -- SELECT id, username, email, role, status, last_login_at
 --   FROM users WHERE role IN ('admin','staff') ORDER BY role, username;
 
--- Promote an existing donor account to administrator (no password change):
--- UPDATE users SET role = 'admin' WHERE username = 'CHANGE_USERNAME';
+-- Lock an administrator out without deleting them:
+-- UPDATE users SET status = 'suspended' WHERE username = 'admin';
 
--- Suspend an administrator without deleting them:
--- UPDATE users SET status = 'suspended' WHERE username = 'CHANGE_USERNAME';
+-- Force someone to pick a new password at their next sign-in:
+-- UPDATE users SET must_change_password = 1 WHERE username = 'admin';
+
+-- Promote an existing donor account to administrator (keeps their password):
+-- UPDATE users SET role = 'admin' WHERE username = 'CHANGE_ME';

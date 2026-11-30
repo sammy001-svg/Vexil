@@ -35,6 +35,9 @@ if (is_post()) {
                 'donor_status'  => 'none',
                 'must_apply'    => 0,
                 'has_logged_in' => 0,
+                // You chose this password, so they must replace it before
+                // they can use the panel.
+                'must_change_password' => 1,
             ));
 
             $user = one('SELECT * FROM users WHERE id = ?', array($newId));
@@ -76,10 +79,13 @@ if (is_post()) {
             $pass = (string) input('password');
             $problem = password_problem($pass);
             if ($problem) { throw new RuntimeException($problem); }
-            update_row('users', array('password_hash' => password_hash($pass, PASSWORD_DEFAULT)),
-                'id = ?', array($uid));
+            update_row('users', array(
+                'password_hash'        => password_hash($pass, PASSWORD_DEFAULT),
+                'must_change_password' => 1,
+            ), 'id = ?', array($uid));
             audit('staff.password_reset', 'user', $uid);
-            flash('success', 'Password reset. Give it to them through a secure channel.');
+            flash('success', 'Password reset. Give it to them through a secure channel &mdash; '
+                . 'they will be asked to choose their own the next time they sign in.');
         }
     } catch (Exception $ex) {
         flash('error', e($ex->getMessage()));

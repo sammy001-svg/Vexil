@@ -62,8 +62,34 @@ Every state change that matters to a donor sends an email **and** writes an in-a
 5. **Delete `install.php`.** The installer tells you to; do it.
 6. **Sign in** at `/admin/` and work through *Settings* and *Categories & Prices*.
 
-Prefer to do it by hand? Import `sql/schema.sql` then `sql/seed.sql` through phpMyAdmin, then
-insert an admin row yourself.
+Prefer to do it by hand? Import `sql/schema.sql`, then `sql/seed.sql`, then everything in
+`sql/migrations/` in filename order, then `sql/seed_admin.sql` to create the administrator.
+
+### Getting into the admin panel
+
+`sql/seed_admin.sql` creates the first administrator:
+
+| | |
+|---|---|
+| Username | `admin` |
+| Password | `VexilAdmin#2026` |
+
+**That password is published in this repository, so it is not a secret.** It is only safe
+because the seed sets `must_change_password`, and no admin page will load until you have
+replaced it — your first sign-in goes straight to the change screen. Do not leave a freshly
+seeded site reachable on the internet before signing in once.
+
+To avoid a published password entirely, generate a private one instead:
+
+```bash
+php tools/seed-admin.php --random          # creates the account, prints the password once
+php tools/seed-admin.php --sql --random    # prints an INSERT, for phpMyAdmin-only hosts
+```
+
+Locked out later? `php tools/seed-admin.php --update --random --username=admin`
+
+The same forced change applies to staff accounts an administrator creates, and to any password
+an administrator resets, since in both cases somebody else has seen the password.
 
 ### Working from the git repository
 

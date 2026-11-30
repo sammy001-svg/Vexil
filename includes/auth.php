@@ -74,6 +74,38 @@ function auth_logout()
     session_destroy();
 }
 
+/**
+ * True when this account must set a new password before doing anything else.
+ * Used for seeded or staff-reset accounts, so a documented default credential
+ * is useless to anyone who did not set it.
+ */
+function password_change_required()
+{
+    $u = current_user();
+    if (!$u || !array_key_exists('must_change_password', $u)) {
+        return false;
+    }
+    return (int) $u['must_change_password'] === 1;
+}
+
+/**
+ * Send an account with an outstanding forced password change to the change
+ * screen. Called from require_login() and require_admin(), so it covers every
+ * protected page without each one having to remember.
+ */
+function enforce_password_change()
+{
+    if (!password_change_required()) {
+        return;
+    }
+    // These pages must stay reachable or the account would be stuck in a loop.
+    $allowed = array('change-password.php', 'logout.php');
+    if (in_array(current_page(), $allowed, true)) {
+        return;
+    }
+    redirect('change-password.php');
+}
+
 /** Require a signed-in donor. */
 function require_login()
 {
@@ -82,6 +114,7 @@ function require_login()
         flash('warning', 'Please sign in to continue.');
         redirect('login.php');
     }
+    enforce_password_change();
 }
 
 /** Require an admin or staff member. */
@@ -91,6 +124,7 @@ function require_admin()
         flash('warning', 'Please sign in with your staff account.');
         redirect('admin/login.php');
     }
+    enforce_password_change();
     if (!is_admin()) {
         http_response_code(403);
         exit('<!doctype html><meta charset="utf-8"><title>Not permitted</title>'
