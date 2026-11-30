@@ -119,7 +119,7 @@ require_once __DIR__ . '/includes/header.php';
   <div class="wrap">
     <div class="stats">
       <div class="stats__item">
-        <span class="stats__value"><?= e(money_short($lowRate)) ?>&ndash;<?= e(money_short($topRate)) ?></span>
+        <span class="stats__value">Up to <?= e(money_short($topRate)) ?></span>
         <span class="stats__label">Per approved collection</span>
       </div>
       <div class="stats__item">

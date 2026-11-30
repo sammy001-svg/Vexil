@@ -20,9 +20,28 @@ if (is_post()) {
             if ($slug === '')  { throw new RuntimeException('The category needs a URL slug.'); }
             if ($price <= 0)   { throw new RuntimeException('Enter a compensation rate above zero.'); }
 
+            // The field is in whole currency units, not cents. A value this large
+            // is almost always a mistyped figure (or cents entered by accident),
+            // and it would otherwise quietly break the homepage figures.
+            if ($price > 5000000) {
+                throw new RuntimeException(
+                    'That compensation rate is ' . money($price) . ' per collection, which looks '
+                    . 'like a typing mistake. Enter the amount in whole ' . CURRENCY
+                    . ', for example 750 for ' . money(75000) . '. If you really meant it, '
+                    . 'set it directly in the database.'
+                );
+            }
+
             $fee = (int) round((float) str_replace(array(',', ' '), '', input('registration_fee_kes')));
             if ($fee < 0) {
                 throw new RuntimeException('A registration fee cannot be negative. Use 0 for a free package.');
+            }
+            if ($fee > 1000000) {
+                throw new RuntimeException(
+                    'A registration fee of KES ' . number_format($fee) . ' looks like a typing '
+                    . 'mistake. Enter whole shillings, for example 1500. M-Pesa also rejects '
+                    . 'single transactions above its own limit.'
+                );
             }
 
             $data = array(
