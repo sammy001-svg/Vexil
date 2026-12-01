@@ -1542,6 +1542,41 @@ h1, h2 { letter-spacing: -.025em; }
 }
 .wbit__note { display: block; margin-top: .1rem; font-size: .72rem; color: var(--muted); }
 
+/* --- Compensation flow ----------------------------------------------------
+   Shown in place of four zero-value tiles until a donor has actually earned
+   something, so an empty balance reads as "not yet" rather than "missing".  */
+.chip--sm { padding: .16rem .5rem; font-size: .7rem; }
+
+.cflow { list-style: none; margin: 1rem 0 1rem; padding: 0; counter-reset: cflow; }
+.cflow__step {
+  position: relative; display: flex; gap: .8rem;
+  padding: .85rem .95rem; margin-bottom: .6rem;
+  background-color: var(--bg-alt); border: 1px solid var(--line);
+  border-left: 3px solid var(--line); border-radius: var(--radius);
+  transform: translateZ(0);
+  transition: transform .18s ease, box-shadow .18s ease, border-left-color .18s ease;
+}
+.cflow__step:last-child { margin-bottom: 0; }
+.cflow__step:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 18px -10px rgba(12, 43, 62, .38);
+}
+.cflow__step.is-current { border-left-color: var(--primary); background-color: var(--bg); }
+
+.cflow__num {
+  flex: 0 0 1.7rem; width: 1.7rem; height: 1.7rem; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background-color: var(--navy); color: #fff;
+  font-family: var(--mono); font-size: .78rem; font-weight: 700;
+  box-shadow: 0 2px 5px -1px rgba(12, 43, 62, .45);
+}
+.cflow__step.is-current .cflow__num { background-color: var(--primary); }
+
+.cflow__body { display: block; font-size: .9rem; line-height: 1.5; }
+.cflow__body strong { display: block; color: var(--navy); font-weight: 650; }
+.cflow__note { display: block; margin-top: .22rem; color: var(--muted); font-size: .84rem; }
+.cflow__note em { font-style: normal; font-weight: 650; color: var(--body); }
+
 /* --- Copy-to-clipboard ---------------------------------------------------- */
 .copy-btn {
   display: inline-flex; align-items: center; gap: .3rem;

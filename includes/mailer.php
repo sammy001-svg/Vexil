@@ -565,7 +565,151 @@ function mail_payment_received(array $user, array $payment)
         array('to_name' => $user['full_name'], 'template' => 'payment_received'));
 }
 
-/** 10. Free-form message composed by an administrator. */
+/** 10. Registration fee outstanding - the application is held until it clears. */
+function mail_fee_due(array $user, array $payment, array $cat)
+{
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>Your application to the <strong>' . e($cat['name']) . '</strong> programme has been '
+      . 'saved, but it has not reached our clinical team yet. It is released for review as soon '
+      . 'as the one-off registration fee is received.</p>'
+      . mail_detail_rows(array(
+            'Programme'     => $cat['name'],
+            'Fee due'       => 'KES ' . number_format((int) $payment['amount_kes']),
+            'Reference'     => $payment['reference'],
+            'Pay from'      => msisdn_display($payment['msisdn']),
+        ))
+      . '<p>Open your dashboard and press <em>Pay by M-Pesa</em>. A prompt appears on your own '
+      . 'handset and you confirm it with your PIN. Nothing is taken until you do.</p>'
+      . '<p><strong>What the fee covers:</strong> processing and verification of your application '
+      . 'and your initial screening appointment. It is separate from your compensation, which is '
+      . 'paid to you in ' . e(CURRENCY) . ' for every approved collection. It does not guarantee '
+      . 'acceptance &mdash; applications are assessed on clinical criteria alone, and if you are '
+      . 'declined on grounds already clear from what you told us, the fee is refunded.</p>'
+      . '<p>We will never phone or text you asking for your M-Pesa PIN.</p>';
+
+    return send_mail($user['email'], 'Your Vexil registration fee is outstanding',
+        mail_layout('One step left', $body,
+            array('text' => 'Pay by M-Pesa', 'url' => url('account/payment.php?ref=' . urlencode($payment['reference'])))),
+        array('to_name' => $user['full_name'], 'template' => 'fee_due'));
+}
+
+/** 11. Reminder ahead of a booked collection session. */
+function mail_session_reminder(array $user, array $appt, $daysAway)
+{
+    $when = $daysAway === 0 ? 'today'
+          : ($daysAway === 1 ? 'tomorrow' : 'in ' . (int) $daysAway . ' days');
+
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>This is a reminder that your collection session is <strong>' . e($when) . '</strong>.</p>'
+      . '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
+      . 'style="margin:16px 0;background-color:#EAF3F8;border:1px solid #BBD6E6;border-radius:5px">'
+      . '<tr><td style="padding:20px">'
+      . '<div style="font:700 20px/1.3 Helvetica,Arial,sans-serif;color:#0C2B3E">'
+      . e(fmt_date_long($appt['session_date'])) . '</div>'
+      . '<div style="margin-top:6px;font:400 15px/1.5 Helvetica,Arial,sans-serif;color:#45596B">'
+      . e(fmt_time($appt['session_time'])) . ' East Africa Time<br>'
+      . e($appt['facility']) . '<br>' . e($appt['city']) . ', ' . e($appt['country'])
+      . '</div></td></tr></table>'
+      . '<p><strong>Please prepare as follows:</strong><br>'
+      . e(setting('session_instructions', '')) . '</p>'
+      . ($appt['instructions'] !== null && $appt['instructions'] !== ''
+            ? '<p><strong>From your coordinator:</strong><br>' . nl2br(e($appt['instructions'])) . '</p>'
+            : '')
+      . '<p>Bring your photo identification and arrive 20 minutes early. If you cannot attend, '
+      . 'tell your coordinator as soon as possible so the slot can be reassigned and your session '
+      . 'rebooked.</p>';
+
+    return send_mail($user['email'], 'Reminder: your Vexil collection session is ' . $when,
+        mail_layout('Collection session ' . $when, $body,
+            array('text' => 'View your sessions', 'url' => url('account/sessions.php'))),
+        array('to_name' => $user['full_name'], 'template' => 'session_reminder'));
+}
+
+/** 12. A session was missed or cancelled, and its pending credit withdrawn. */
+function mail_session_missed(array $user, array $appt, $status, $amountCents)
+{
+    $word = $status === 'cancelled' ? 'cancelled' : 'recorded as missed';
+
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>Your collection session on <strong>' . e(fmt_date_long($appt['session_date']))
+      . '</strong> has been ' . e($word) . '.</p>'
+      . ($amountCents > 0
+            ? mail_detail_rows(array(
+                'Session'            => fmt_date($appt['session_date'], 'j F Y'),
+                'Status'             => ucfirst($status),
+                'Compensation held'  => money($amountCents) . ' (now released)',
+              ))
+            . '<p>The ' . e(money($amountCents)) . ' that was reserved against this session has '
+            . 'been returned to the pool, because compensation is only payable for a collection '
+            . 'that took place and passed laboratory assessment. Nothing has been taken from you, '
+            . 'and any balance you have already earned is untouched.</p>'
+            : '')
+      . '<p>This does not affect your standing in the programme. Contact your coordinator and '
+      . 'they will book you a new date.</p>';
+
+    return send_mail($user['email'], 'Your Vexil session on '
+            . fmt_date($appt['session_date'], 'j M Y') . ' was ' . $word,
+        mail_layout('Session ' . $word, $body,
+            array('text' => 'Book another date', 'url' => url('contact.php'))),
+        array('to_name' => $user['full_name'], 'template' => 'session_missed'));
+}
+
+/** 13. Withdrawal request received - acts as the donor's acknowledgement. */
+function mail_payout_requested(array $user, array $payout, array $bal)
+{
+    $methods = array('bank' => 'Bank transfer', 'mpesa' => 'M-Pesa', 'wire' => 'International wire');
+
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>We have received your request to withdraw from your Vexil balance. Nothing has been '
+      . 'sent yet &mdash; this email confirms the request so you have a record of it.</p>'
+      . mail_detail_rows(array(
+            'Reference'          => $payout['reference'],
+            'Amount requested'   => money($payout['amount_cents']),
+            'Method'             => isset($methods[$payout['method']]) ? $methods[$payout['method']] : $payout['method'],
+            'To be sent to'      => $payout['destination'],
+            'Requested'          => fmt_date($payout['created_at'], 'j F Y, g:i A'),
+            'Remaining available'=> money($bal['available']),
+        ))
+      . '<p>Withdrawals are processed within three business days. You will get a second email, '
+      . 'with a receipt, the moment the money leaves us.</p>'
+      . '<p><strong>Not you?</strong> If you did not make this request, contact us immediately at '
+      . '<a href="mailto:' . e(setting('contact_email', MAIL_REPLY_TO)) . '" style="color:#0B5D8A">'
+      . e(setting('contact_email', MAIL_REPLY_TO)) . '</a> and we will hold it.</p>';
+
+    return send_mail($user['email'], 'Withdrawal request received (' . $payout['reference'] . ')',
+        mail_layout('Withdrawal requested', $body,
+            array('text' => 'View your wallet', 'url' => url('account/wallet.php'))),
+        array('to_name' => $user['full_name'], 'template' => 'payout_requested'));
+}
+
+/** 14. Withdrawal declined - the money stays in the donor's balance. */
+function mail_payout_rejected(array $user, array $payout, $reason = '')
+{
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>Your withdrawal request <strong>' . e($payout['reference']) . '</strong> for '
+      . e(money($payout['amount_cents'])) . ' has not been processed.</p>'
+      . ($reason !== '' && $reason !== null
+            ? '<p><strong>Reason given:</strong><br>' . nl2br(e($reason)) . '</p>'
+            : '')
+      . '<p><strong>Your money has not gone anywhere.</strong> The amount remains in your '
+      . 'available balance and you can request it again at any time, or ask us to send it a '
+      . 'different way.</p>'
+      . '<p>The usual causes are a destination that does not match the name on your account, or '
+      . 'an M-Pesa number we could not verify. Check the details and try again, or contact your '
+      . 'coordinator and we will sort it out with you.</p>';
+
+    return send_mail($user['email'], 'About your withdrawal request ' . $payout['reference'],
+        mail_layout('Withdrawal not processed', $body,
+            array('text' => 'Open your wallet', 'url' => url('account/wallet.php'))),
+        array('to_name' => $user['full_name'], 'template' => 'payout_rejected'));
+}
+
+/** 15. Free-form message composed by an administrator. */
 function mail_custom(array $user, $subject, $messageText)
 {
     $body = '<p>Hello ' . e($user['full_name']) . ',</p>' . '<p>' . nl2br(e($messageText)) . '</p>';

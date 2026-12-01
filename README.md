@@ -32,7 +32,9 @@ no build step, no Node, no framework. Upload the files, point it at a database, 
 - Ledger, payout processing, category and price editor, website enquiries
 - Settings, staff accounts, email log with a test-send button, and an audit log
 
-Every state change that matters to a donor sends an email **and** writes an in-app notification.
+Every state change that matters to a donor sends an email, an SMS **and** an in-app
+notification — from registration through to the payout landing. The full matrix is in
+[section 7](#7-sms-notifications-shanfix-sms).
 
 ---
 
@@ -223,19 +225,77 @@ define('SHANFIX_SMS_KEY',  'your-api-key');
 define('SHANFIX_SMS_SENDER','VEXIL');    // your approved sender ID
 ```
 
-| Event | Message |
-|---|---|
-| Registration | Carries the generated **username** |
-| Application submitted | Reference number and review time |
-| Fee prompt sent | Tells them to expect the M-Pesa prompt |
-| Fee received | Amount and M-Pesa receipt |
-| Fee failed | Plain-language reason, with a retry pointer |
-| Approved | Programme and the collection date |
-| Session booked or moved | Date, time, venue and preparation |
-| Session completed | Amount now available to withdraw |
-| Payout sent | Amount and reference |
+### The full lifecycle
+
+No state change a donor cares about is silent. Each one sends an **email**, an **SMS**, and an
+**in-app notification** in the bell menu, except where the table says otherwise — and the two
+exceptions are deliberate, not gaps.
+
+| # | Moment | Email template | SMS says | In-app | Switch |
+|---|---|---|---|---|---|
+| 1 | Account created | `welcome` | the generated username | yes | `sms_on_register` |
+| 2 | Application saved, fee outstanding | `fee_due` | &mdash; (see below) | yes | `sms_on_payment` |
+| 3 | STK prompt sent to the handset | &mdash; | expect the prompt now | &mdash; | `sms_on_payment` |
+| 4 | Fee received | `payment_received` | amount and M-Pesa receipt | yes | `sms_on_payment` |
+| 5 | Fee failed | &mdash; | plain-language reason | yes | `sms_on_payment` |
+| 6 | Application released to review | `application_received` | reference, 3&ndash;5 days | yes | `sms_on_application` |
+| 7 | Approved | `application_approved` | programme and date | yes | `sms_on_approval` |
+| 8 | Declined | `application_rejected` | pointer to the dashboard | yes | `sms_on_approval` |
+| 9 | Session booked or moved | `session_scheduled` | date, time, venue | yes | `sms_on_session` |
+| 10 | **Session reminder** | `session_reminder` | date, time, what to bring | yes | `sms_on_reminder` |
+| 11 | Session completed and cleared | `session_completed` | amount now available | yes | `sms_on_session` |
+| 12 | Session missed or cancelled | `session_missed` | held amount released | yes | `sms_on_session` |
+| 13 | Withdrawal requested | `payout_requested` | amount, reference, 3 days | yes | `sms_on_payment` |
+| 14 | Withdrawal declined | `payout_rejected` | the money is still yours | yes | `sms_on_payment` |
+| 15 | Payout sent | `payout_paid` | amount and reference | yes | `sms_on_payment` |
+| &mdash; | Password reset / changed | `password_reset`, `mail_custom` | &mdash; | yes | &mdash; |
+| &mdash; | Staff message to a donor | `mail_custom` | Admin → SMS broadcast | yes | &mdash; |
+
+Row 3 sends no email and writes no in-app notice **on purpose**: the donor is looking at the
+payment screen at that moment, and the PIN prompt is already on their handset. Row 5 has no
+email because the donor is still on that screen and can simply press *Try again* — the SMS
+exists only for someone whose prompt timed out after they walked away. Row 2 sends no SMS at
+the moment of applying for the same reason: row 3's text arrives seconds later and two
+near-identical messages would be billed twice and read as a glitch. A donor who really did
+walk away is texted a day later by the fee nudge below.
 
 Each event can be switched off individually under **Admin → Settings → SMS notifications**.
+Row 10 is the only one that needs a scheduled task — see below. Everything else is sent by
+the action that caused it.
+
+### Two things need a cron job
+
+Everything in the table above is sent by the action that caused it, with two exceptions that
+are driven by the clock instead. Both live in `cron/send-reminders.php`:
+
+1. **Session reminders** — row 10, a configurable number of days before each booked collection.
+2. **Outstanding fees** — one nudge to a donor whose registration fee is still unpaid after
+   24 hours, so an application never sits outside the clinical queue unnoticed.
+
+```
+cPanel → Cron Jobs, once a day:
+  /usr/local/bin/php /home/USER/public_html/cron/send-reminders.php
+```
+
+No shell cron? **Admin → Settings → Scheduled task** shows a key-protected URL you can point
+any scheduler at. That panel also shows when the job last ran, and warns you if it has never
+run or has stopped firing.
+
+| Option | Effect |
+|---|---|
+| `--dry-run` | List who would be contacted; send nothing, stamp nothing |
+| `--days=N` | Override the configured reminder window for one run |
+| `--limit=N` | Stop after N donors per job (default 200) |
+| `--only=sessions`<br>`--only=fees` | Run one of the two jobs only |
+| `--quiet` | Print only the closing summary |
+
+Set the reminder window under **Admin → Settings → Session reminders**; `0` switches
+reminders off without affecting the fee nudge.
+
+The job is **safe to run as often as you like.** Each appointment carries `reminder_sent_at`
+and each payment carries `fee_reminder_sent_at`, so nobody is ever contacted twice. If every
+channel fails for one donor, their stamp is not written and the next run retries them. The
+runner exits non-zero with the file to import if migration 003 has not been applied.
 
 **Admin → SMS** shows the full log with billable part counts, a test-send box, and a
 broadcast tool targeting enrolled donors, applicants, or everyone with an upcoming session.
@@ -378,18 +438,24 @@ CDN, so no code change is needed. The flags and logo are hand-built SVGs with no
 │   ├── payments.php       registration fee lifecycle
 │   └── http.php           cURL/stream helpers shared by both
 ├── assets/                css, js, flags, logo, photos
+├── cron/send-reminders.php  session reminders; the one scheduled task
 ├── sql/                   schema.sql, seed.sql
-│   └── migrations/        001_sms_mpesa.sql
+│   └── migrations/        001_sms_mpesa.sql, 003_notifications.sql
 ├── storage/               logs and uploads (writable)
-└── tools/fetch-images.php self-host the stock photographs
+└── tools/
+    ├── fetch-images.php   self-host the stock photographs
+    └── seed-admin.php     create or reset the administrator login
 ```
 
 ### Upgrading an existing install
 
-Run the migration once — open `/install.php` and press **Create the tables** (it skips
-anything already present), or import `sql/migrations/001_sms_mpesa.sql` through phpMyAdmin.
-Until you do, every page shows a short notice telling you exactly that; nothing is lost and
-existing donors, applications and balances are untouched.
+Run the migrations once — open `/install.php` and press **Create the tables** (it applies
+every file in `sql/migrations/` in order and skips anything already present), or import them
+through phpMyAdmin. Until you do, every page shows a short notice telling you exactly that;
+nothing is lost and existing donors, applications and balances are untouched.
+
+`003_notifications.sql` adds `appointments.reminder_sent_at`. Without it the reminder runner
+refuses to start and tells you which file to import, rather than failing with a SQL error.
 
 ---
 

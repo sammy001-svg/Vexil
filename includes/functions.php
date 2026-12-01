@@ -470,6 +470,27 @@ function icon($name, $size = 20)
 }
 
 /** True when a table is present. Cached for the request. */
+/**
+ * True when a column is present. Used by the cron runners so a missing
+ * migration gives a readable instruction instead of a fatal SQL error.
+ */
+function column_exists($table, $column)
+{
+    static $cache = array();
+    $table  = preg_replace('/[^A-Za-z0-9_]/', '', (string) $table);
+    $column = preg_replace('/[^A-Za-z0-9_]/', '', (string) $column);
+    $key    = $table . '.' . $column;
+    if (isset($cache[$key])) {
+        return $cache[$key];
+    }
+    try {
+        q('SELECT `' . $column . '` FROM `' . $table . '` LIMIT 1');
+        return $cache[$key] = true;
+    } catch (Exception $e) {
+        return $cache[$key] = false;
+    }
+}
+
 function table_exists($table)
 {
     static $cache = array();
@@ -510,8 +531,13 @@ function setting($key, $default = '', $flush = false)
 {
     static $cache = null;
     if ($flush) {
+        // Drop the cache and then read as normal, so passing $flush gives a
+        // fresh value rather than null. setting_cache_clear() is the
+        // flush-only call, and passes a null key to say "nothing to read".
         $cache = null;
-        return null;
+        if ($key === null) {
+            return null;
+        }
     }
     if ($cache === null) {
         $cache = array();
@@ -524,6 +550,21 @@ function setting($key, $default = '', $flush = false)
         }
     }
     return array_key_exists($key, $cache) && $cache[$key] !== null ? $cache[$key] : $default;
+}
+
+/**
+ * Shared secret that lets the cron runners be triggered over HTTP, for hosts
+ * that offer a URL-based scheduler instead of shell cron. Generated on first
+ * use and shown in the admin panel, so no config file has to be edited.
+ */
+function cron_key()
+{
+    $key = setting('cron_key', '');
+    if ($key === '' || strlen($key) < 24) {
+        $key = random_hex(16);
+        setting_set('cron_key', $key);
+    }
+    return $key;
 }
 
 function setting_set($key, $value)

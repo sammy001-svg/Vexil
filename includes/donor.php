@@ -515,12 +515,27 @@ function appointment_set_status($apptId, $status, $notes = null)
         }
 
     } elseif (in_array($status, array('missed', 'cancelled'), true)) {
+        // Read the held amount before cancelling it, so the donor can be told
+        // exactly what was released rather than finding a tile has changed.
+        $held = (int) scalar(
+            'SELECT amount_cents FROM transactions
+              WHERE appointment_id = ? AND status = "pending" AND direction = "credit" LIMIT 1',
+            array((int) $apptId), 0);
+
         q('UPDATE transactions SET status = "cancelled", updated_at = UTC_TIMESTAMP()
             WHERE appointment_id = ? AND status = "pending"', array((int) $apptId));
 
         notify($user['id'], 'Session ' . $status,
-            'Your session on ' . fmt_date($appt['session_date'], 'j M Y') . ' was marked as ' . $status . '.',
+            'Your session on ' . fmt_date($appt['session_date'], 'j M Y') . ' was marked as '
+            . $status . '.' . ($held > 0 ? ' The ' . money($held) . ' held against it has been released.' : ''),
             'sessions.php', 'alert');
+
+        mail_session_missed($user, $appt, $status, $held);
+
+        if (sms_wants('session')) {
+            sms_user($user, sms_text_session_missed(fmt_date($appt['session_date'], 'j M'), $status),
+                'session_' . $status);
+        }
     }
 
     audit('appointment.' . $status, 'appointment', $apptId);
@@ -591,6 +606,24 @@ function payout_request($userId, $amountCents, $method, $destination)
         'destination'  => $destination,
         'status'       => 'requested',
     ));
+
+    // Acknowledge it at once. A donor who has just asked for their money
+    // should never be left wondering whether the request registered.
+    $user  = one('SELECT * FROM users WHERE id = ?', array((int) $userId));
+    $fresh = one('SELECT * FROM payouts WHERE id = ?', array($id));
+
+    if ($user && $fresh) {
+        notify($userId, 'Withdrawal requested',
+            money($amountCents) . ' to ' . $destination . '. Reference ' . $reference
+            . '. We will email you a receipt once it is sent.', 'wallet.php', 'money');
+
+        mail_payout_requested($user, $fresh, balances($userId));
+
+        if (sms_wants('payment')) {
+            sms_user($user, sms_text_payout_requested(money($amountCents), $reference),
+                'payout_requested');
+        }
+    }
 
     audit('payout.request', 'payout', $id, array('amount' => $amountCents));
     return $id;
@@ -663,8 +696,21 @@ function payout_set_status($payoutId, $status, $notes = null)
     ), 'id = ?', array((int) $payoutId));
 
     notify($payout['user_id'], 'Withdrawal ' . $status,
-        'Your request ' . $payout['reference'] . ' for ' . money($payout['amount_cents']) . ' is now ' . $status . '.',
-        'wallet.php', 'money');
+        'Your request ' . $payout['reference'] . ' for ' . money($payout['amount_cents'])
+        . ' is now ' . $status . '.', 'wallet.php', 'money');
+
+    // Being told "rejected" with no explanation reads as money lost. Spell
+    // out that the balance is untouched.
+    if ($status === 'rejected') {
+        $pu = one('SELECT * FROM users WHERE id = ?', array((int) $payout['user_id']));
+        if ($pu) {
+            mail_payout_rejected($pu, $payout, (string) $notes);
+            if (sms_wants('payment')) {
+                sms_user($pu, sms_text_payout_rejected(money($payout['amount_cents']),
+                    $payout['reference']), 'payout_rejected');
+            }
+        }
+    }
 
     audit('payout.' . $status, 'payout', $payoutId);
 }

@@ -68,6 +68,7 @@ if (is_post()) {
                 $appId = application_create($me['id'], $form['category_id'], $form, 'awaiting_payment');
                 $payId = payment_create($me['id'], $form['category_id'], $appId, $fee, $me['phone']);
                 update_row('applications', array('payment_id' => $payId), 'id = ?', array($appId));
+                fee_due_announce($payId);
                 unset($_SESSION['intended_category']);
 
                 $created = payment_find($payId);

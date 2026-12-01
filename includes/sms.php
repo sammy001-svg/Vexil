@@ -303,19 +303,19 @@ function sms_text_welcome($name, $username)
 function sms_text_payment_prompt($amountKes, $categoryName)
 {
     return sprintf('%s: Enter your M-Pesa PIN to pay KES %s for %s registration. We never ask for your PIN by phone or SMS.',
-        sms_brand(), number_format($amountKes), $categoryName);
+        sms_brand(), sms_kes($amountKes), $categoryName);
 }
 
 function sms_text_payment_received($amountKes, $receipt)
 {
     return sprintf('%s: Payment received. KES %s, receipt %s. Your application is now with our clinical team.',
-        sms_brand(), number_format($amountKes), $receipt);
+        sms_brand(), sms_kes($amountKes), $receipt);
 }
 
 function sms_text_payment_failed($amountKes, $reason)
 {
     return sprintf('%s: Your KES %s payment did not go through (%s). You can try again from your dashboard.',
-        sms_brand(), number_format($amountKes), $reason);
+        sms_brand(), sms_kes($amountKes), $reason);
 }
 
 function sms_text_application_received($reference)
@@ -358,6 +358,43 @@ function sms_text_payout($amountUsd, $reference)
 {
     return sprintf('%s: Payout sent. %s, reference %s. Allow up to 3 business days.',
         sms_brand(), $amountUsd, $reference);
+}
+
+function sms_text_fee_due($amountKes, $categoryName)
+{
+    return sprintf('%s: Your %s application is saved but needs its KES %s registration fee. Pay from your dashboard to start the review.',
+        sms_brand(), $categoryName, sms_kes($amountKes));
+}
+
+function sms_text_session_missed($dateText, $status)
+{
+    return sprintf('%s: Your session on %s was %s. Compensation for it has been released. Contact your coordinator to rebook.',
+        sms_brand(), $dateText, $status);
+}
+
+function sms_text_payout_requested($amountUsd, $reference)
+{
+    return sprintf('%s: Withdrawal of %s requested, ref %s. Nothing sent yet. Expect it within 3 business days.',
+        sms_brand(), $amountUsd, $reference);
+}
+
+function sms_text_payout_rejected($amountUsd, $reference)
+{
+    return sprintf('%s: Withdrawal %s (%s) was not processed. Your money is still in your balance. Check your dashboard.',
+        sms_brand(), $reference, $amountUsd);
+}
+
+/**
+ * Shillings for an SMS body. Accepts an int, a numeric string, or an already
+ * formatted "KES 5,000", because a caller passing the display form is an easy
+ * mistake and used to be a fatal TypeError under PHP 8.
+ */
+function sms_kes($amount)
+{
+    if (is_string($amount)) {
+        $amount = preg_replace('/[^0-9.\-]/', '', $amount);
+    }
+    return number_format((float) $amount);
 }
 
 /** Short brand prefix used on every message. */

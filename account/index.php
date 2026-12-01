@@ -266,6 +266,80 @@ require_once __DIR__ . '/../includes/header.php';
 
             <!-- Breakdown and quick actions -->
             <div>
+              <?php
+              // Four tiles all reading zero tell a new donor nothing, and read
+              // as though money is owed that is missing. Until something has
+              // actually been earned, explain how it gets earned instead.
+              $hasMoney = $bal['lifetime'] > 0 || $bal['pending'] > 0 || $bal['available'] > 0;
+              $rate     = $cat ? (int) $cat['price_cents'] : 0;
+              ?>
+
+              <?php if (!$hasMoney): ?>
+                <div class="panel lift mb-2">
+                  <div class="panel__head">
+                    <h2>How your compensation works</h2>
+                    <?php if ($rate > 0): ?>
+                      <span class="chip chip--sm"><?= e(money($rate)) ?> per collection</span>
+                    <?php endif; ?>
+                  </div>
+                  <div class="panel__body">
+                    <p class="muted" style="font-size:.9rem;margin-top:0">
+                      Your balance is <strong><?= e(money(0)) ?></strong> because no collection has
+                      been completed and assessed yet. Nothing is credited in advance. Here is each
+                      stage your money passes through.
+                    </p>
+
+                    <ol class="cflow">
+                      <li class="cflow__step<?= $next ? ' is-current' : '' ?>">
+                        <span class="cflow__num">1</span>
+                        <span class="cflow__body">
+                          <strong>You attend your collection</strong>
+                          <span class="cflow__note">
+                            <?php if ($next): ?>
+                              Booked for <?= e(fmt_date($next['session_date'], 'j M Y')) ?>. On the day,
+                              <?= $rate > 0 ? e(money($rate)) : 'your package rate' ?> is reserved and
+                              shows as <em>Pending</em>.
+                            <?php else: ?>
+                              Your coordinator sets the date. Once it is booked,
+                              <?= $rate > 0 ? e(money($rate)) : 'your package rate' ?> is reserved
+                              against it and shows as <em>Pending</em>.
+                            <?php endif; ?>
+                          </span>
+                        </span>
+                      </li>
+                      <li class="cflow__step">
+                        <span class="cflow__num">2</span>
+                        <span class="cflow__body">
+                          <strong>The sample passes laboratory assessment</strong>
+                          <span class="cflow__note">
+                            Usually within five working days. The reserved amount then moves from
+                            <em>Pending</em> to <em>Available</em> and is yours. We email and text you
+                            when it clears.
+                          </span>
+                        </span>
+                      </li>
+                      <li class="cflow__step">
+                        <span class="cflow__num">3</span>
+                        <span class="cflow__body">
+                          <strong>You request a withdrawal</strong>
+                          <span class="cflow__note">
+                            Any time your available balance reaches
+                            <strong><?= e(money((int) setting('min_payout_cents', 5000))) ?></strong>.
+                            Choose M-Pesa or bank transfer; we send it within three business days and
+                            email you a receipt.
+                          </span>
+                        </span>
+                      </li>
+                    </ol>
+
+                    <p class="muted" style="font-size:.84rem;margin-bottom:0">
+                      A session that is missed or cancelled releases its reserved amount again,
+                      because compensation is only payable for a collection that took place. Money
+                      already earned is never affected.
+                    </p>
+                  </div>
+                </div>
+              <?php else: ?>
               <div class="wbits mb-2">
                 <div class="wbit wbit--pending">
                   <span class="wbit__label">Pending</span>
@@ -296,6 +370,7 @@ require_once __DIR__ . '/../includes/header.php';
                   <span class="wbit__note">Earned to date</span>
                 </div>
               </div>
+              <?php endif; ?>
 
               <div class="btn-row mb-2">
                 <?php if ($bal['available'] > 0): ?>

@@ -36,8 +36,12 @@ $fields = array(
         'sms_on_register'    => array('On registration (sends the username)', 'toggle'),
         'sms_on_application' => array('On application submitted', 'toggle'),
         'sms_on_approval'    => array('On approval or decline', 'toggle'),
-        'sms_on_session'     => array('On sessions booked, moved and completed', 'toggle'),
-        'sms_on_payment'     => array('On fee payments and payouts', 'toggle'),
+        'sms_on_session'     => array('On sessions booked, moved, missed and completed', 'toggle'),
+        'sms_on_payment'     => array('On fee payments, withdrawals and payouts', 'toggle'),
+        'sms_on_reminder'    => array('Reminder before a booked session', 'toggle'),
+    ),
+    'Session reminders' => array(
+        'sms_reminder_days' => array('Send the reminder this many days ahead', 'number'),
     ),
 );
 
@@ -52,6 +56,8 @@ if (is_post()) {
             } elseif ($meta[1] === 'money') {
                 $cents = (int) round(((float) str_replace(',', '', input($key))) * 100);
                 setting_set('min_payout_cents', max(0, $cents));
+            } elseif ($meta[1] === 'number') {
+                setting_set($key, max(0, min(30, (int) input($key))));
             } else {
                 setting_set($key, input($key));
             }
@@ -68,9 +74,13 @@ require_once __DIR__ . '/_header.php';
 $values = array();
 foreach ($fields as $group) {
     foreach ($group as $key => $meta) {
-        $values[$key] = $meta[1] === 'money'
-            ? number_format(((int) setting('min_payout_cents', 5000)) / 100, 2, '.', '')
-            : setting($key, '');
+        if ($meta[1] === 'money') {
+            $values[$key] = number_format(((int) setting('min_payout_cents', 5000)) / 100, 2, '.', '');
+        } elseif ($key === 'sms_reminder_days') {
+            $values[$key] = (string) (int) setting('sms_reminder_days', 2);
+        } else {
+            $values[$key] = setting($key, '');
+        }
     }
 }
 ?>
@@ -100,6 +110,15 @@ foreach ($fields as $group) {
                 <?php elseif ($meta[1] === 'textarea'): ?>
                   <label class="label" for="<?= e($key) ?>"><?= e($meta[0]) ?></label>
                   <textarea class="textarea" id="<?= e($key) ?>" name="<?= e($key) ?>" rows="3"><?= e($values[$key]) ?></textarea>
+
+                <?php elseif ($meta[1] === 'number'): ?>
+                  <label class="label" for="<?= e($key) ?>"><?= e($meta[0]) ?></label>
+                  <input class="input" type="number" id="<?= e($key) ?>" name="<?= e($key) ?>"
+                         min="0" max="30" step="1" value="<?= e($values[$key]) ?>" style="max-width:9rem">
+                  <span class="hint">
+                    Set to <strong>0</strong> to stop sending reminders. Reminders only go out when
+                    <code>cron/send-reminders.php</code> is scheduled &mdash; see the panel on the right.
+                  </span>
 
                 <?php elseif ($meta[1] === 'money'): ?>
                   <label class="label" for="<?= e($key) ?>"><?= e($meta[0]) ?></label>
@@ -183,6 +202,63 @@ foreach ($fields as $group) {
           </div>
         </div>
       <?php endif; ?>
+
+      <div class="panel" style="margin-bottom:1.4rem">
+        <div class="panel__head"><h2>Scheduled task</h2></div>
+        <div class="panel__body">
+          <?php
+          $remDays  = (int) setting('sms_reminder_days', 2);
+          $lastRun  = setting('cron_reminders_last_run', '');
+          $lastNote = setting('cron_reminders_last_note', '');
+          $staleAt  = $lastRun !== '' ? strtotime($lastRun . ' UTC') : 0;
+          $isStale  = $staleAt > 0 && (time() - $staleAt) > 172800; // two days
+          ?>
+
+          <?php if ($lastRun === ''): ?>
+            <div class="callout callout--warn mb-2">
+              <strong>This has never run.</strong> Until it is scheduled below, donors get no
+              reminder before their session, and nobody chases an unpaid registration fee.
+            </div>
+          <?php elseif ($isStale): ?>
+            <div class="callout callout--warn mb-2">
+              <strong>Last run was <?= e(fmt_date($lastRun, 'j M Y, g:i A')) ?> UTC</strong> &mdash;
+              more than two days ago. Check the cron job is still in place.
+            </div>
+          <?php else: ?>
+            <div class="callout callout--ok mb-2">
+              Last run <?= e(fmt_date($lastRun, 'j M Y, g:i A')) ?> UTC<?= $lastNote !== '' ? ' &middot; ' . e($lastNote) : '' ?>.
+            </div>
+          <?php endif; ?>
+
+          <p class="muted" style="font-size:.88rem;margin-top:0">
+            One daily job does two things that a web page cannot, because both are driven by the
+            clock rather than by a click:
+          </p>
+          <ol class="muted" style="font-size:.88rem;padding-left:1.2rem;margin:.4rem 0 .9rem">
+            <li>Reminds donors
+              <?= $remDays > 0 ? e($remDays) . ' day' . ($remDays === 1 ? '' : 's') . ' before'
+                               : '<strong>(off)</strong> before' ?>
+              each booked collection.</li>
+            <li>Chases any registration fee still unpaid after 24 hours, so an application
+              never sits outside the clinical queue unnoticed.</li>
+          </ol>
+          <p class="muted" style="font-size:.88rem">
+            Add this to <strong>cPanel &rarr; Cron Jobs</strong>, once a day:
+          </p>
+          <pre class="mono-sm" style="background:var(--surface-2,#F4F7F9);border:1px solid var(--line,#DCE4EA);border-radius:6px;padding:.7rem;overflow:auto;font-size:.8rem"><?= e('/usr/local/bin/php ' . strtr(BASE_PATH, DIRECTORY_SEPARATOR, '/') . '/cron/send-reminders.php') ?></pre>
+
+          <p class="muted" style="font-size:.88rem;margin-top:.8rem">
+            No shell cron? Point a URL scheduler at this address instead. Treat it like a
+            password &mdash; anyone holding it can trigger a send.
+          </p>
+          <pre class="mono-sm" style="background:var(--surface-2,#F4F7F9);border:1px solid var(--line,#DCE4EA);border-radius:6px;padding:.7rem;overflow:auto;font-size:.8rem"><?= e(url('cron/send-reminders.php') . '?key=' . cron_key()) ?></pre>
+
+          <p class="muted" style="font-size:.84rem;margin-top:.8rem">
+            To see what it would do without contacting anyone, run it with
+            <code>--dry-run</code>.
+          </p>
+        </div>
+      </div>
 
       <div class="panel">
         <div class="panel__head"><h2>Housekeeping</h2></div>
