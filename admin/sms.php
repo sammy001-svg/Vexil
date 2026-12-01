@@ -19,10 +19,29 @@ if (is_post()) {
             if (trim($msg) === '') {
                 throw new RuntimeException('Write a message to send.');
             }
-            $ok = send_sms($to, $msg, array('template' => 'test'));
-            $ok ? flash('success', 'Handed to the "' . e(SMS_DRIVER) . '" driver for '
-                    . e(msisdn_display($to)) . '. Check the log row below for the gateway reply.')
+            $opts = array('template' => 'test');
+
+            // Ticking the box sends with no sender ID at all, so the gateway
+            // uses the account default. It is the fastest way to prove the
+            // credentials and the route work when your own sender ID has not
+            // been approved yet.
+            $noSender = input('no_sender') !== '';
+            if ($noSender) {
+                $opts['sender'] = '';
+            }
+
+            $ok = send_sms($to, $msg, $opts);
+            $sentAs = $noSender ? 'your Shanfix account default sender'
+                                : (sms_sender_id() !== '' ? sms_sender_id() : 'your Shanfix account default sender');
+
+            $ok ? flash('success', 'Handed to the "' . e(cred('SMS_DRIVER', 'log')) . '" driver for '
+                    . e(msisdn_display($to)) . ', as ' . e($sentAs)
+                    . '. Check the log row below for the gateway reply.')
                 : flash('error', 'The gateway did not accept it. The reason is on the log row below.');
+
+        } elseif ($action === 'check') {
+            $res = sms_account_check();
+            flash($res['ok'] ? 'success' : 'error', e($res['message']));
 
         } elseif ($action === 'broadcast') {
             require_super_admin();
@@ -91,21 +110,25 @@ foreach (array('sent', 'failed', 'logged') as $k) {
 }
 $partsTotal = (int) scalar('SELECT COALESCE(SUM(parts),0) FROM sms_log WHERE status = "sent"', array(), 0);
 
-$driver    = defined('SMS_DRIVER') ? SMS_DRIVER : 'log';
-$configured = defined('SHANFIX_SMS_URL') && trim(SHANFIX_SMS_URL) !== '';
+// Read the resolved credentials, not the constants: anything set in Admin >
+// Integrations overrides config.php, so reading the file would describe a
+// configuration that is not the one in use.
+$sms       = sms_readiness();
+$driver    = $sms['driver'];
+$configured = empty($sms['missing']);
 ?>
 
 <?php if ($driver === 'log'): ?>
   <div class="callout callout--warn" style="margin-bottom:1.3rem">
     <strong>SMS is in log-only mode.</strong> Messages are recorded here but nothing is
-    transmitted. Set <code>SMS_DRIVER</code> to <code>'shanfix'</code> in
-    <code>includes/config.php</code> and fill in <code>SHANFIX_SMS_URL</code> and
-    <code>SHANFIX_SMS_KEY</code> to start sending.
+    transmitted. Switch the driver to Shanfix SMS in
+    <a href="<?= e(url('admin/integrations.php')) ?>">Integrations</a> to start sending.
   </div>
 <?php elseif (!$configured): ?>
   <div class="callout callout--warn" style="margin-bottom:1.3rem">
-    <strong>Shanfix SMS is selected but has no endpoint.</strong> Set
-    <code>SHANFIX_SMS_URL</code> in <code>includes/config.php</code>.
+    <strong>Shanfix SMS is selected but is not ready.</strong> Still missing:
+    <?= e(implode(', ', $sms['missing'])) ?>. Fill it in under
+    <a href="<?= e(url('admin/integrations.php')) ?>">Integrations</a>.
   </div>
 <?php else: ?>
   <div class="callout callout--ok" style="margin-bottom:1.3rem">
@@ -207,10 +230,33 @@ $configured = defined('SHANFIX_SMS_URL') && trim(SHANFIX_SMS_URL) !== '';
           <div class="field">
             <label class="label" for="message">Message</label>
             <textarea class="textarea" id="message" name="message" rows="3" required
-                      maxlength="320">VEXIL: This is a test message from your donor platform.</textarea>
+                      maxlength="320"><?= e(sms_brand()) ?>: This is a test message from your donor platform.</textarea>
             <span class="hint">160 characters is one billable part; longer messages cost more.</span>
           </div>
+
+          <label class="check mb-2">
+            <input type="checkbox" name="no_sender" value="1">
+            <span>Send without a sender ID</span>
+          </label>
+          <span class="hint" style="display:block;margin:-.4rem 0 .9rem">
+            Uses whichever sender your Shanfix account defaults to. Tick this if a send was
+            refused with <code>400 Sender ID ... is not approved</code> &mdash; it proves the
+            credentials and the route are fine while yours is being approved.
+          </span>
+
           <button class="btn btn--block" type="submit" data-busy="Sending...">Send test SMS</button>
+        </form>
+
+        <form method="post" style="margin-top:.9rem">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="check">
+          <button class="btn btn--outline btn--block" type="submit" data-busy="Checking...">
+            Check the connection without sending
+          </button>
+          <span class="hint" style="display:block;margin-top:.5rem">
+            Asks the gateway who we are. Costs nothing, reaches nobody, and reports your
+            remaining SMS units.
+          </span>
         </form>
       </div>
     </div>

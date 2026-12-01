@@ -119,7 +119,12 @@ function send_sms($to, $message, array $opts = array())
     $response = null;
 
     if ($driver === 'shanfix') {
-        $ok = sms_driver_shanfix($number, $message, $provId, $error, $response);
+        // 'sender' overrides the configured sender ID for this one message.
+        // An empty string is a real choice: omit it and let the gateway use
+        // the account default. Hence array_key_exists, not isset.
+        $override = array_key_exists('sender', $opts) ? $opts['sender'] : null;
+
+        $ok = sms_driver_shanfix($number, $message, $provId, $error, $response, $override);
         $status = $ok ? 'sent' : 'failed';
     } else {
         $ok       = true;
@@ -213,7 +218,7 @@ function shanfix_client_id()
  * gateway reads first; the body is its documented fallback, and it survives a
  * proxy that strips unknown headers.
  */
-function sms_driver_shanfix($number, $message, &$providerId, &$error, &$response)
+function sms_driver_shanfix($number, $message, &$providerId, &$error, &$response, $senderOverride = null)
 {
     $url = shanfix_endpoint();
     if ($url === '') {
@@ -245,7 +250,10 @@ function sms_driver_shanfix($number, $message, &$providerId, &$error, &$response
 
     // Left out when blank, so Shanfix falls back to the account's own default
     // approved sender instead of being handed something it will refuse.
-    $sender = sms_sender_id();
+    $sender = $senderOverride !== null
+        ? substr(strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $senderOverride)), 0, 11)
+        : sms_sender_id();
+
     if ($sender !== '') {
         $payload['sender_id'] = $sender;
     }

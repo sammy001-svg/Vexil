@@ -166,10 +166,15 @@ foreach ($fields as $group) {
             <dt>Company timezone</dt><dd><?= e(APP_TIMEZONE) ?></dd>
             <dt>Collection timezone</dt><dd><?= e(COLLECTION_TIMEZONE) ?></dd>
             <dt>Donor age range</dt><dd><?= (int) MIN_DONOR_AGE ?> to <?= (int) MAX_DONOR_AGE ?></dd>
+            <?php $smsR = sms_readiness(); ?>
             <dt>SMS driver</dt>
-            <dd><?= e(defined('SMS_DRIVER') ? SMS_DRIVER : 'log') ?>
-              <?= (defined('SMS_DRIVER') && SMS_DRIVER === 'shanfix' && defined('SHANFIX_SMS_URL') && SHANFIX_SMS_URL !== '')
-                  ? badge('approved', 'Live') : badge('cancelled', 'Not sending') ?></dd>
+            <dd><?= e($smsR['driver']) ?>
+              <?= $smsR['live'] ? badge('approved', 'Live')
+                  : badge('cancelled', $smsR['missing']
+                      ? 'Missing ' . e(implode(', ', $smsR['missing'])) : 'Not sending') ?></dd>
+            <dt>SMS sender ID</dt>
+            <dd><?= $smsR['sender'] !== '' ? e($smsR['sender'])
+                   : '<span class="muted">Shanfix account default</span>' ?></dd>
             <dt>M-Pesa</dt>
             <dd><?= mpesa_unavailable_reason() === null
                   ? badge('approved', e(MPESA_ENV) . ' / ' . e(MPESA_SHORTCODE))

@@ -83,8 +83,13 @@ function cred($name, $default = '', $flush = false)
 {
     static $cache = array();
     if ($flush) {
+        // Drop the cache and then read as normal, so passing $flush gives a
+        // fresh value rather than null. A null name says "flush only", which
+        // is how cred(null, null, true) is used after a save.
         $cache = array();
-        return null;
+        if ($name === null) {
+            return null;
+        }
     }
     if (array_key_exists($name, $cache)) {
         return $cache[$name];
@@ -294,6 +299,85 @@ function mpesa_test_credentials()
  *
  * @return array{ok:bool,message:string}
  */
+/**
+ * Ask the gateway who we are, without sending anything.
+ *
+ * /api/v1/balance takes the same credentials as a send but costs nothing and
+ * reaches nobody, so it separates three failures that otherwise look alike:
+ * credentials wrong (401), account suspended (403), and a sender ID that is
+ * simply not approved (400 on a send, but balance still succeeds).
+ *
+ * It also surfaces the unit balance, which is the next thing to fail once the
+ * sender ID is sorted: an account at zero units cannot send either.
+ *
+ * @return array ok, message, and on success name and units
+ */
+function sms_account_check()
+{
+    $driver = cred('SMS_DRIVER', 'log');
+    if ($driver !== 'shanfix') {
+        return array('ok' => false, 'message' =>
+            'The SMS driver is set to "' . $driver . '", so there is no account to check.');
+    }
+
+    $clientId = shanfix_client_id();
+    $key      = trim((string) cred('SHANFIX_SMS_KEY', ''));
+    if ($clientId === '' || $key === '') {
+        return array('ok' => false, 'message' =>
+            'Enter the Client ID and the API key first. Both are on the API page of your '
+          . 'Shanfix Bulk SMS portal.');
+    }
+    if (!http_available()) {
+        return array('ok' => false, 'message' =>
+            'This server cannot make outbound HTTPS requests, so it cannot reach the gateway.');
+    }
+
+    // Same host as the send address, different endpoint. Built from the host
+    // rather than by swapping a suffix: a send URL spelled any other way
+    // would otherwise leave this posting to the send endpoint, which is the
+    // one thing a check that promises to send nothing must never do.
+    $send = shanfix_endpoint();
+    $bits = parse_url($send);
+    if (empty($bits['host'])) {
+        return array('ok' => false, 'message' =>
+            'The endpoint URL is not a valid address: ' . $send);
+    }
+    $url = (isset($bits['scheme']) ? $bits['scheme'] : 'https') . '://' . $bits['host']
+         . (isset($bits['port']) ? ':' . $bits['port'] : '') . '/api/v1/balance';
+    $body = http_post_json($url, array('client_id' => $clientId, 'api_key' => $key), array(
+        'Content-Type: application/json',
+        'Accept: application/json',
+        'X-Client-Id: ' . $clientId,
+        'X-Api-Key: ' . $key,
+    ), 20, $httpCode, $curlError);
+
+    if ($body === false) {
+        return array('ok' => false, 'message' => 'Could not reach Shanfix SMS: ' . $curlError);
+    }
+    if ($httpCode < 200 || $httpCode >= 300) {
+        return array('ok' => false, 'message' => sms_http_error_text($httpCode, $body));
+    }
+
+    $json = json_decode($body, true);
+    if (!is_array($json) || empty($json['success'])) {
+        return array('ok' => false, 'message' => is_array($json)
+            ? sms_error_text($json) : 'The gateway gave an answer we could not read.');
+    }
+
+    $name  = isset($json['client_name']) ? (string) $json['client_name'] : '';
+    $units = isset($json['sms_units']) ? (float) $json['sms_units'] : null;
+
+    $msg = 'Connected' . ($name !== '' ? ' as ' . $name : '') . '.';
+    if ($units !== null) {
+        $msg .= ' Balance: ' . rtrim(rtrim(number_format($units, 2, '.', ','), '0'), '.') . ' SMS units.';
+        if ($units < 1) {
+            $msg .= ' That is not enough to send a message - top the account up.';
+        }
+    }
+
+    return array('ok' => true, 'message' => $msg, 'name' => $name, 'units' => $units);
+}
+
 function sms_test_credentials($toNumber)
 {
     $r = sms_readiness();

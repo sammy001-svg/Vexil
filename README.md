@@ -279,7 +279,16 @@ A send with one credential missing is refused **before** the request is made, an
 one — because the gateway answers that case with the same 401 as a wrong key, which sends
 people off regenerating credentials that were never the problem.
 
-**Admin → SMS** has a test-send box that reports exactly what came back.
+**Admin → SMS** has two tools for this:
+
+- **Check the connection without sending** calls `/api/v1/balance`, which takes the same
+  credentials as a send but costs nothing and reaches nobody. It separates three failures that
+  otherwise look alike — wrong credentials (401), suspended account (403), and an unapproved
+  sender ID (400 on a send, while the check still succeeds) — and reports your remaining SMS
+  units, which is the next thing to fail once the sender ID is sorted.
+- **Send without a sender ID** omits `sender_id` for that one message, so Shanfix uses your
+  account default. It proves the credentials and the route work while your own sender ID is
+  still being approved.
 
 ### The full lifecycle
 
