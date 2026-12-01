@@ -1155,6 +1155,47 @@ legend {
   .carousel__inner { padding-block: 2.2rem 3.8rem; }
 }
 
+/* ===========================================================================
+   SPLIT GRIDS
+   The ratio comes from an inline --split custom property rather than an
+   inline grid-template-columns, because an inline property cannot be beaten
+   by a media query and these were staying two columns wide on a phone.
+   =========================================================================== */
+.grid--split        { grid-template-columns: var(--split, 1fr 1fr); }
+.portal-grid--split { grid-template-columns: var(--split, 1fr 1fr); }
+
+@media (max-width: 820px) {
+  .grid--split, .portal-grid--split { grid-template-columns: 1fr; gap: 1rem; }
+}
+
+/* --- Consistent, professional elevation across portal cards -------------- */
+.portal .panel,
+.portal .card,
+.portal .wbit {
+  box-shadow: 0 1px 2px rgba(12, 43, 62, .05), 0 6px 16px rgba(12, 43, 62, .05);
+}
+.portal .panel { transition: box-shadow .2s ease; }
+
+@media (max-width: 820px) {
+  /* Cards need room to breathe once they are full width. */
+  .portal { padding-block: 1rem 1.6rem; }
+  .portal-grid { gap: 1rem; }
+  .wallet-brief { gap: 1.1rem; margin-bottom: 1.2rem; }
+  .wcard-stage { max-width: none; }
+
+  /* The stepper is a scroller on a phone; make that obvious and comfortable. */
+  .stepper { gap: .2rem; padding-bottom: .5rem; }
+  .stepper__step { min-width: 96px; }
+  .stepper__label { font-size: .74rem; }
+  .stepper__meta { font-size: .68rem; }
+
+  /* Activity and session lists were the worst offenders when squeezed. */
+  .notes li { padding: .85rem 1.1rem; }
+  .notes__body { font-size: .85rem; }
+  .panel__head { padding: .9rem 1.1rem; }
+  .panel__body { padding: 1.1rem; }
+}
+
 /* --- Overflow containment -------------------------------------------------
    Grid and flex children default to min-width:auto, so a child that scrolls
    horizontally (the portal tab bar, the progress stepper, a wide table)
@@ -1530,6 +1571,35 @@ h1, h2 { letter-spacing: -.025em; }
   .wcard, .wcard.is-tilting { transition: none; transform: none !important; }
   .lift { transition: none; }
   .lift:hover { transform: none; }
+}
+
+/* ===========================================================================
+   3D ON TOUCH
+   Pointer tilt needs a pointer, so a phone saw a flat rectangle. The card
+   rests at a slight angle so it reads as a physical object, and tilts under
+   a finger while being dragged.
+
+   Declared here, after the .wcard base rule, because both are a single class
+   and the later declaration wins. Placed earlier it was silently overridden.
+   =========================================================================== */
+@media (hover: none), (pointer: coarse) {
+  .wcard {
+    transform: rotateX(var(--rx, 3deg)) rotateY(var(--ry, -4deg));
+    box-shadow:
+      0 14px 30px rgba(12, 43, 62, .26),
+      0 4px 10px rgba(12, 43, 62, .16);
+  }
+  .wcard.is-dragging { transition: transform .06s linear; }
+  /* Content needs to lift further to stay legible at a resting angle. */
+  .wcard__face   { transform: translateZ(32px); }
+  .wcard__amount { transform: translateZ(22px); }
+}
+
+/* Reduced motion still wins: declared last so it beats the touch rule too. */
+@media (prefers-reduced-motion: reduce) {
+  .wcard, .wcard.is-tilting, .wcard.is-dragging {
+    transition: none; transform: none !important;
+  }
 }
 
 /* Print */

@@ -106,7 +106,7 @@ require_once __DIR__ . '/../includes/header.php';
           <div class="alert alert--error"><strong>Please check the highlighted fields.</strong></div>
         <?php endif; ?>
 
-        <div class="grid" style="grid-template-columns:1.4fr 1fr;gap:1.4rem;align-items:start">
+        <div class="grid grid--split" style="--split:1.4fr 1fr;gap:1.4rem;align-items:start;">
 
           <div class="panel">
             <div class="panel__head"><h2>Contact details</h2></div>

@@ -259,7 +259,43 @@
 
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var coarse  = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    if (reduced || coarse) { return; }   // no hover to track on a touch screen
+    if (reduced) { return; }
+
+    // A touch screen has no pointer to follow, so the card rests at an angle
+    // from CSS and tilts under a finger instead.
+    if (coarse) {
+      Array.prototype.forEach.call(cards, function (card) {
+        var max  = parseFloat(card.getAttribute('data-tilt')) || 9;
+        var rect = null;
+
+        function track(ev) {
+          var t = ev.touches && ev.touches[0];
+          if (!t || !rect) { return; }
+          var px = (t.clientX - rect.left) / rect.width  - 0.5;
+          var py = (t.clientY - rect.top)  / rect.height - 0.5;
+          card.style.setProperty('--ry', (px * max * 2).toFixed(2) + 'deg');
+          card.style.setProperty('--rx', (-py * max * 2).toFixed(2) + 'deg');
+        }
+
+        card.addEventListener('touchstart', function (ev) {
+          rect = card.getBoundingClientRect();
+          card.classList.add('is-dragging');
+          track(ev);
+        }, { passive: true });
+
+        card.addEventListener('touchmove', track, { passive: true });
+
+        function release() {
+          card.classList.remove('is-dragging');
+          // Back to the resting angle the stylesheet defines, not flat.
+          card.style.removeProperty('--rx');
+          card.style.removeProperty('--ry');
+        }
+        card.addEventListener('touchend', release);
+        card.addEventListener('touchcancel', release);
+      });
+      return;
+    }
 
     Array.prototype.forEach.call(cards, function (card) {
       var max = parseFloat(card.getAttribute('data-tilt')) || 9;

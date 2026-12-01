@@ -76,7 +76,7 @@ require_once __DIR__ . '/includes/header.php';
 
 <section class="section">
   <div class="wrap">
-    <div class="portal-grid" style="grid-template-columns:1.4fr 1fr">
+    <div class="portal-grid portal-grid--split" style="--split:1.4fr 1fr;">
 
       <div>
         <div class="alert-stack"><?php render_flashes(); ?></div>

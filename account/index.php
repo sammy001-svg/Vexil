@@ -374,7 +374,7 @@ require_once __DIR__ . '/../includes/header.php';
         <?php endif; ?>
 
         <?php /* ================================== activity and sessions === */ ?>
-        <div class="grid" style="grid-template-columns:1fr 1fr;gap:1.4rem;align-items:start">
+        <div class="grid grid--split" style="--split:1fr 1fr;gap:1.4rem;align-items:start;">
 
           <div class="panel">
             <div class="panel__head">

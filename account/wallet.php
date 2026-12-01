@@ -106,7 +106,7 @@ require_once __DIR__ . '/../includes/header.php';
           </div>
         </div>
 
-        <div class="grid" style="grid-template-columns:1.5fr 1fr;gap:1.4rem;align-items:start">
+        <div class="grid grid--split" style="--split:1.5fr 1fr;gap:1.4rem;align-items:start;">
 
           <!-- ------------------------------------------------- ledger -- -->
           <div class="panel">
