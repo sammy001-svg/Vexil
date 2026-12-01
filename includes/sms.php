@@ -273,6 +273,33 @@ function sms_driver_shanfix($number, $message, &$providerId, &$error, &$response
         return false;
     }
 
+    // A sender ID the account has not had approved is a configuration fault,
+    // not a fault with this message. Dropping a donor's appointment reminder
+    // over it would be the wrong trade, so the message goes again under the
+    // account's default sender and the operator is told, on every admin page,
+    // until they fix it.
+    if ($sender !== '' && sms_sender_was_rejected($httpCode, $body)) {
+        $firstError = sms_http_error_text($httpCode, $body);
+        sms_note_sender_rejected($sender, $firstError);
+
+        unset($payload['sender_id']);
+        $retry = http_post_json($url, $payload, $headers, 20, $httpCode, $curlError);
+
+        if ($retry !== false && $httpCode >= 200 && $httpCode < 300
+            && sms_shanfix_accepted($retry, $providerId, $error)) {
+            $response = 'sender_id "' . $sender . '" was refused, so this was re-sent under the '
+                      . 'account default sender. ' . substr((string) $retry, 0, 1700);
+            $error = null;
+            return true;
+        }
+
+        // The fallback did not help either. Report the original refusal,
+        // because the sender ID is still the thing to fix.
+        $response = is_string($retry) ? substr($retry, 0, 2000) : $response;
+        $error    = $firstError;
+        return false;
+    }
+
     if ($httpCode < 200 || $httpCode >= 300) {
         // Show what the gateway actually said. "HTTP 401" on its own tells an
         // operator nothing about which of the two credentials is at fault.
@@ -280,6 +307,76 @@ function sms_driver_shanfix($number, $message, &$providerId, &$error, &$response
         return false;
     }
 
+    $accepted = sms_shanfix_accepted($body, $providerId, $error);
+    if ($accepted && $sender !== '') {
+        // The configured sender worked, so any standing warning is stale.
+        sms_clear_sender_rejected();
+    }
+    return $accepted;
+}
+
+/** True when the gateway refused the message because of the sender ID. */
+function sms_sender_was_rejected($httpCode, $body)
+{
+    if ((int) $httpCode !== 400) {
+        return false;
+    }
+
+    $text = (string) $body;
+    $json = json_decode($text, true);
+    if (is_array($json)) {
+        $text = sms_error_text($json);
+    }
+
+    return stripos($text, 'sender') !== false
+        && preg_match('/not\s+(approved|permitted|allowed|authorised|authorized)|unapproved|invalid\s+sender/i', $text) === 1;
+}
+
+/**
+ * Remember that the configured sender ID was refused, so every admin page can
+ * say so until it is fixed. Written only when it changes, because this runs
+ * on the send path.
+ */
+function sms_note_sender_rejected($sender, $detail)
+{
+    if (setting('sms_sender_rejected', '') === $sender) {
+        return;
+    }
+    setting_set('sms_sender_rejected', $sender);
+    setting_set('sms_sender_rejected_at', gmdate('Y-m-d H:i:s'));
+    setting_set('sms_sender_rejected_note', substr((string) $detail, 0, 300));
+    error_log('Vexil: Shanfix refused sender ID "' . $sender . '", sending under the account default.');
+}
+
+/** Called after a send that used the configured sender ID and was accepted. */
+function sms_clear_sender_rejected()
+{
+    if (setting('sms_sender_rejected', '') !== '') {
+        setting_set('sms_sender_rejected', '');
+        setting_set('sms_sender_rejected_note', '');
+    }
+}
+
+/** The standing warning for the admin pages, or null when all is well. */
+function sms_sender_warning()
+{
+    $sender = setting('sms_sender_rejected', '');
+    if ($sender === '') {
+        return null;
+    }
+    return array(
+        'sender' => $sender,
+        'since'  => setting('sms_sender_rejected_at', ''),
+        'note'   => setting('sms_sender_rejected_note', ''),
+    );
+}
+
+/**
+ * Read a reply and decide whether the gateway accepted the message, pulling
+ * out whichever field it used for the message id.
+ */
+function sms_shanfix_accepted($body, &$providerId, &$error)
+{
     $json = json_decode($body, true);
     if (!is_array($json)) {
         // A bare "OK" or an id. Treat 2xx as success.

@@ -31,13 +31,28 @@ if (is_post()) {
             }
 
             $ok = send_sms($to, $msg, $opts);
-            $sentAs = $noSender ? 'your Shanfix account default sender'
-                                : (sms_sender_id() !== '' ? sms_sender_id() : 'your Shanfix account default sender');
 
-            $ok ? flash('success', 'Handed to the "' . e(cred('SMS_DRIVER', 'log')) . '" driver for '
+            // Report what actually happened rather than what was intended: the
+            // driver falls back to the account default sender when the
+            // configured one is refused, and saying "sent as ELURO" when it
+            // was not would hide the one thing worth acting on.
+            $row      = one('SELECT response FROM sms_log ORDER BY id DESC LIMIT 1');
+            $fellBack = $row && strpos((string) $row['response'], 'was refused, so this was re-sent') !== false;
+
+            if ($ok && $fellBack) {
+                flash('success', 'Delivered to ' . e(msisdn_display($to))
+                    . ' &mdash; but <strong>not</strong> as <code>' . e(sms_sender_id())
+                    . '</code>. Shanfix refused that sender ID, so it went out under your account '
+                    . 'default sender instead. See the notice above.');
+            } elseif ($ok) {
+                $sentAs = ($noSender || sms_sender_id() === '')
+                    ? 'your Shanfix account default sender' : sms_sender_id();
+                flash('success', 'Handed to the "' . e(cred('SMS_DRIVER', 'log')) . '" driver for '
                     . e(msisdn_display($to)) . ', as ' . e($sentAs)
-                    . '. Check the log row below for the gateway reply.')
-                : flash('error', 'The gateway did not accept it. The reason is on the log row below.');
+                    . '. Check the log row below for the gateway reply.');
+            } else {
+                flash('error', 'The gateway did not accept it. The reason is on the log row below.');
+            }
 
         } elseif ($action === 'check') {
             $res = sms_account_check();
@@ -117,6 +132,26 @@ $sms       = sms_readiness();
 $driver    = $sms['driver'];
 $configured = empty($sms['missing']);
 ?>
+
+<?php $senderWarn = sms_sender_warning(); ?>
+<?php if ($senderWarn): ?>
+  <div class="callout callout--warn" style="margin-bottom:1.3rem">
+    <strong>Sender ID &ldquo;<?= e($senderWarn['sender']) ?>&rdquo; is not approved on your
+    Shanfix account.</strong>
+    Messages are still going out &mdash; they are sent under your Shanfix account default
+    sender instead, so nothing is being lost. To clear this, either have
+    <code><?= e($senderWarn['sender']) ?></code> approved in your Shanfix portal, or change it
+    in <a href="<?= e(url('admin/integrations.php')) ?>">Integrations</a> (blank is fine, and
+    means &ldquo;use my account default&rdquo;).
+    <?php if ($senderWarn['since'] !== ''): ?>
+      <span class="muted" style="display:block;margin-top:.4rem;font-size:.85rem">
+        First refused <?= e(fmt_date($senderWarn['since'], 'j M Y, g:i A')) ?> UTC.
+        This notice clears itself the moment a message is accepted under
+        <code><?= e($senderWarn['sender']) ?></code>.
+      </span>
+    <?php endif; ?>
+  </div>
+<?php endif; ?>
 
 <?php if ($driver === 'log'): ?>
   <div class="callout callout--warn" style="margin-bottom:1.3rem">

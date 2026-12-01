@@ -14,9 +14,20 @@ if (is_post()) {
         if ($action === 'save_sms') {
             $driver = input('sms_driver') === 'shanfix' ? 'shanfix' : 'log';
             if (!cred_locked('SMS_DRIVER'))        { cred_save('SMS_DRIVER', $driver, false); }
-            if (!cred_locked('SHANFIX_SMS_URL'))   { cred_save('SHANFIX_SMS_URL', input('sms_url'), false); }
-            if (!cred_locked('SHANFIX_SMS_KEY'))   { cred_save('SHANFIX_SMS_KEY', input('sms_key'), true); }
-            if (!cred_locked('SHANFIX_SMS_CLIENT_ID')) { cred_save('SHANFIX_SMS_CLIENT_ID', input('sms_client_id'), false); }
+            // The URL and the Client ID are shown in the form in full, so an
+            // empty box means the operator cleared it and expects it gone.
+            // The API key is not shown, so an empty box there means "leave the
+            // saved key alone" - retyping a secret to change something beside
+            // it would be its own kind of hostile.
+            if (!cred_locked('SHANFIX_SMS_URL')) {
+                $v = trim(input('sms_url'));
+                cred_save('SHANFIX_SMS_URL', $v === '' ? '__CLEAR__' : $v, false);
+            }
+            if (!cred_locked('SHANFIX_SMS_CLIENT_ID')) {
+                $v = trim(input('sms_client_id'));
+                cred_save('SHANFIX_SMS_CLIENT_ID', $v === '' ? '__CLEAR__' : $v, false);
+            }
+            if (!cred_locked('SHANFIX_SMS_KEY')) { cred_save('SHANFIX_SMS_KEY', input('sms_key'), true); }
 
             // A blank is a decision, not a no-op: it means "use whichever sender
             // my Shanfix account defaults to", which is the only way forward
@@ -173,6 +184,16 @@ function src_note($const)
             <?php endif; ?>
           </span>
         </div>
+
+        <?php $senderWarn = sms_sender_warning(); ?>
+        <?php if ($senderWarn): ?>
+          <div class="callout callout--warn mb-2" style="font-size:.88rem">
+            <strong>Shanfix refused the sender ID
+            &ldquo;<?= e($senderWarn['sender']) ?>&rdquo;.</strong>
+            Messages are still being delivered, under your Shanfix account default sender.
+            Get that sender ID approved in your portal, or clear the field below.
+          </div>
+        <?php endif; ?>
 
         <div class="callout mb-2" style="font-size:.88rem">
           Shanfix authenticates on <strong>two</strong> credentials, a Client ID and an API key.
