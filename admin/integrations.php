@@ -18,13 +18,14 @@ if (is_post()) {
             if (!cred_locked('SHANFIX_SMS_KEY'))   { cred_save('SHANFIX_SMS_KEY', input('sms_key'), true); }
             if (!cred_locked('SHANFIX_SMS_CLIENT_ID')) { cred_save('SHANFIX_SMS_CLIENT_ID', input('sms_client_id'), false); }
 
+            // A blank is a decision, not a no-op: it means "use whichever sender
+            // my Shanfix account defaults to", which is the only way forward
+            // when nothing of your own has been approved yet.
             $sender = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', input('sms_sender')));
-            if ($sender !== '') {
-                if (strlen($sender) > 11) {
-                    throw new RuntimeException('A sender ID can be at most 11 characters.');
-                }
-                setting_set('sms_sender_id', $sender);
+            if (strlen($sender) > 11) {
+                throw new RuntimeException('A sender ID can be at most 11 characters.');
             }
+            setting_set('sms_sender_id', $sender);
             setting_set('sms_enabled', input('sms_enabled') !== '' ? '1' : '0');
 
             audit('integrations.sms', null, null, array('driver' => $driver));
@@ -207,11 +208,21 @@ function src_note($const)
         <div class="field">
           <label class="label" for="sms_sender">Sender ID</label>
           <input class="input" type="text" id="sms_sender" name="sms_sender" maxlength="11"
-                 value="<?= e($sms['sender']) ?>"<?= !$admin ? ' disabled' : '' ?>>
+                 value="<?= e($sms['sender']) ?>" placeholder="blank = your Shanfix account default"
+                 <?= !$admin ? 'disabled' : '' ?>>
           <span class="hint">
             Up to 11 letters or digits, and it must be <strong>approved</strong> on your Shanfix
-            account. An unapproved sender ID is refused with <code>400</code>, not 401.
-            Leave it blank to use whichever sender Shanfix has as your account default.
+            account. An unapproved sender ID is refused with <code>400</code>, not 401 &mdash;
+            so this is worth checking before you suspect your credentials.
+            <strong>Leave it blank</strong> and Shanfix uses whichever sender your account
+            defaults to, which is the quickest way to start sending.
+            <?php if ($sms['sender'] !== ''): ?>
+              <br>Messages are sent as <code><?= e($sms['sender']) ?></code> and their text
+              begins <code><?= e($sms['sender']) ?>:</code>.
+            <?php else: ?>
+              <br>No sender ID set, so Shanfix chooses one. Message text begins
+              <code><?= e(sms_brand()) ?>:</code>.
+            <?php endif; ?>
           </span>
         </div>
 

@@ -109,7 +109,8 @@ $configured = defined('SHANFIX_SMS_URL') && trim(SHANFIX_SMS_URL) !== '';
   </div>
 <?php else: ?>
   <div class="callout callout--ok" style="margin-bottom:1.3rem">
-    <strong>Sending through Shanfix SMS</strong> as <code><?= e(setting('sms_sender_id', 'VEXIL')) ?></code>
+    <strong>Sending through Shanfix SMS</strong> as
+    <code><?= sms_sender_id() !== '' ? e(sms_sender_id()) : 'your Shanfix account default' ?></code>
     &middot; endpoint <code><?= e(SHANFIX_SMS_URL) ?></code>
   </div>
 <?php endif; ?>

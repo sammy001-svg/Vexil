@@ -214,7 +214,7 @@ function sms_readiness()
         'url'       => $url,
         'endpoint'  => shanfix_endpoint(),
         'client_id' => $clientId,
-        'sender'    => setting('sms_sender_id', cred('SHANFIX_SMS_SENDER', 'VEXIL')),
+        'sender'    => sms_sender_id(),
         'outbound'  => http_available(),
     );
 }

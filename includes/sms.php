@@ -243,7 +243,9 @@ function sms_driver_shanfix($number, $message, &$providerId, &$error, &$response
         'api_key'   => $key,
     );
 
-    $sender = trim((string) setting('sms_sender_id', cred('SHANFIX_SMS_SENDER', '')));
+    // Left out when blank, so Shanfix falls back to the account's own default
+    // approved sender instead of being handed something it will refuse.
+    $sender = sms_sender_id();
     if ($sender !== '') {
         $payload['sender_id'] = $sender;
     }
@@ -334,8 +336,9 @@ function sms_http_error_text($httpCode, $body)
     }
 
     $hints = array(
-        400 => 'The gateway rejected the message itself - check the sender ID is approved '
-             . 'on your account, and that the number is a valid Kenyan mobile.',
+        400 => 'The gateway rejected the message itself. The usual cause is a sender ID that '
+             . 'is not approved on your Shanfix account - change it in Admin > Integrations, '
+             . 'or clear it to use whichever sender Shanfix has as your account default.',
         401 => 'Shanfix did not accept the credentials. Both the Client ID and the API key '
              . 'must match a pair on the API page of your Shanfix Bulk SMS portal.',
         403 => 'The credentials are valid but the account is suspended. Check its balance '
@@ -514,9 +517,49 @@ function sms_kes($amount)
 }
 
 /** Short brand prefix used on every message. */
+/**
+ * The sender ID transmitted to the gateway, normalised the way an
+ * alphanumeric sender must be: letters and digits only, upper case, at most
+ * eleven characters.
+ *
+ * An empty string is meaningful - it tells the driver to omit sender_id
+ * entirely so Shanfix uses whichever sender is the default on the account.
+ * That is the right answer when nothing here has been approved yet.
+ *
+ * This is the single source of truth. It used to be resolved three different
+ * ways with three different fallbacks, so a site with SHANFIX_SMS_SENDER set
+ * but no saved setting branded its message bodies "VEXIL:", handed the
+ * gateway "ELURO", and told the operator in Admin > SMS that it was sending
+ * as "VEXIL" - three answers, none of them checkable against the others.
+ */
+function sms_sender_id()
+{
+    $saved = setting('sms_sender_id', null);
+    $value = $saved !== null ? $saved : cred('SHANFIX_SMS_SENDER', '');
+
+    $value = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $value));
+
+    return substr($value, 0, 11);
+}
+
+/**
+ * Short prefix on the body of every message.
+ *
+ * Normally the sender ID, so the text agrees with the name on the handset.
+ * When no sender ID is set the gateway picks one we cannot predict, so the
+ * site name is used rather than a hardcoded word that may be nobody's brand.
+ */
 function sms_brand()
 {
-    return strtoupper(setting('sms_sender_id', 'VEXIL'));
+    $sender = sms_sender_id();
+    if ($sender !== '') {
+        return $sender;
+    }
+
+    $name = preg_replace('/[^A-Za-z0-9 ]/', '', (string) setting('site_name', APP_NAME));
+    $name = strtoupper(trim($name));
+
+    return $name !== '' ? $name : 'VEXIL';
 }
 
 function sms_firstname($fullName)

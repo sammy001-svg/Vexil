@@ -251,9 +251,15 @@ first, the body is its documented fallback and survives a proxy that strips unkn
 `SHANFIX_SMS_URL` may be just the host — `/api/v1/sendsms` is appended when the URL carries
 no path of its own. A URL that already has a path is sent exactly as given.
 
-`sender_id` is omitted when none is configured, in which case Shanfix uses your account
-default. An **unapproved** sender ID is refused with `400`, not 401 — a useful distinction
-when diagnosing.
+**The sender ID must be approved on your Shanfix account.** An unapproved one is refused with
+`400`, not 401 — a useful distinction, because the two failures look identical from the
+outside and 401 sends people off regenerating credentials that were never at fault. Leave the
+field blank and `sender_id` is omitted entirely, so Shanfix uses your account default; that is
+the quickest way to start sending while your own sender ID is still being approved.
+
+One value drives all three places it appears: what the gateway is told, the prefix on the
+message body, and what Admin → SMS reports. `sms_sender_id()` resolves it — saved setting
+first, then `SHANFIX_SMS_SENDER`, then blank.
 
 ### When a send fails
 
