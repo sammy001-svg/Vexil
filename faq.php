@@ -107,8 +107,9 @@ $faqs = array(
     array('Is there a fee to become a donor?',
       'Creating an account is free. Each donor package then carries a one-off registration fee, '
     . 'which covers processing and verification of your application and your initial screening '
-    . 'appointment. The exact amount is shown on the package before you apply and again before '
-    . 'you pay. It is charged in Kenyan shillings through M-Pesa, and it is the only payment '
+    . 'appointment. The exact amount for the package you choose is shown to you during the '
+    . 'application, and again before you pay. It is charged in Kenyan shillings through M-Pesa, '
+    . 'and it is the only payment '
     . 'Vexil will ever ask you for. Everything after that flows the other way: you are paid per '
     . 'approved collection, in US dollars.'),
     array('How do I know a request for payment is really from Vexil?',

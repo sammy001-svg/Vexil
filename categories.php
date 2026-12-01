@@ -30,8 +30,7 @@ require_once __DIR__ . '/includes/header.php';
       <!-- Compact rows rather than a seven-column table: the same component
            the homepage uses, which reflows properly on a phone. -->
       <div class="tiers" style="border:0;border-radius:0">
-        <?php foreach ($categories as $cat):
-          $tFee = category_fee_kes($cat); ?>
+        <?php foreach ($categories as $cat): ?>
           <div class="tier<?= (int) $cat['is_featured'] ? ' tier--featured' : '' ?>">
             <div>
               <div class="tier__name">
@@ -53,9 +52,6 @@ require_once __DIR__ . '/includes/header.php';
             <div class="tier__price">
               <span class="tier__amount"><?= e(money_short($cat['price_cents'])) ?></span>
               <span class="tier__per">per collection</span>
-              <?php if (setting('fee_required', '1') === '1' && $tFee > 0): ?>
-                <span class="tier__fee"><?= e(kes($tFee)) ?> registration fee</span>
-              <?php endif; ?>
             </div>
 
             <a class="btn btn--sm<?= (int) $cat['is_featured'] ? '' : ' btn--outline' ?>"
@@ -67,10 +63,11 @@ require_once __DIR__ . '/includes/header.php';
         Monthly potential assumes every scheduled session is attended and every sample is approved.
         It is an upper bound, not a guarantee of earnings.
         <?php if (setting('fee_required', '1') === '1'): ?>
-          The registration fee is a one-off charge in Kenyan shillings, paid by M-Pesa after you
-          submit your application. It covers processing, verification and your initial screening
-          appointment, and it does not guarantee acceptance &mdash; applications are assessed on
-          clinical criteria alone.
+          A one-off registration fee applies to each package, charged in Kenyan shillings by
+          M-Pesa. The amount for the package you choose is shown to you during the application,
+          before any payment is taken. It covers processing, verification and your initial
+          screening appointment, and it does not guarantee acceptance &mdash; applications are
+          assessed on clinical criteria alone.
         <?php endif; ?>
       </div>
     </div>

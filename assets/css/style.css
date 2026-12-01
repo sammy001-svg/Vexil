@@ -1370,7 +1370,6 @@ h1, h2 { letter-spacing: -.025em; }
 .tier__price { text-align: right; }
 .tier__amount { font-size: 1.45rem; font-weight: 750; color: var(--navy); letter-spacing: -.02em; line-height: 1; }
 .tier__per { display: block; font-size: .74rem; color: var(--muted); margin-top: .2rem; }
-.tier__fee { display: block; font-size: .74rem; color: var(--warn); margin-top: .2rem; }
 
 @media (max-width: 780px) {
   .tier { grid-template-columns: 1fr auto; gap: .6rem 1rem; padding: 1.1rem 1.1rem; }

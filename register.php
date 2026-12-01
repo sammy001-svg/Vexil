@@ -303,9 +303,9 @@ require_once __DIR__ . '/includes/header.php';
         Already registered? <a href="<?= e(url('login.php')) ?>">Sign in to your dashboard</a>
       </div>
       <p class="auth__aside">
-        Registering is free. Some donor packages carry a one-off registration fee, which is
-        shown to you before you apply and is paid only through the M-Pesa prompt on your own
-        phone. Vexil never asks for your password or your M-Pesa PIN.
+        Registering is free. Donor packages carry a one-off registration fee; you see the
+        amount for the package you choose when you apply, and it is paid only through the M-Pesa
+        prompt on your own phone. Vexil never asks for your password or your M-Pesa PIN.
       </p>
 
     </div>

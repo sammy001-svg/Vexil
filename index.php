@@ -152,8 +152,7 @@ require_once __DIR__ . '/includes/header.php';
     </div>
 
     <div class="tiers">
-      <?php foreach ($categories as $cat):
-        $cFee = category_fee_kes($cat); ?>
+      <?php foreach ($categories as $cat): ?>
         <div class="tier<?= (int) $cat['is_featured'] ? ' tier--featured' : '' ?>">
           <div>
             <div class="tier__name">
@@ -170,9 +169,6 @@ require_once __DIR__ . '/includes/header.php';
           <div class="tier__price">
             <span class="tier__amount"><?= e(money_short($cat['price_cents'])) ?></span>
             <span class="tier__per">per collection</span>
-            <?php if (setting('fee_required', '1') === '1' && $cFee > 0): ?>
-              <span class="tier__fee"><?= e(kes($cFee)) ?> registration fee</span>
-            <?php endif; ?>
           </div>
 
           <a class="btn btn--sm<?= (int) $cat['is_featured'] ? '' : ' btn--outline' ?>"
@@ -185,9 +181,8 @@ require_once __DIR__ . '/includes/header.php';
       Rates are per approved collection, paid in <?= e(CURRENCY) ?> after the sample passes
       laboratory assessment.
       <?php if (setting('fee_required', '1') === '1'): ?>
-        Each package carries a one-off registration fee, charged in Kenyan shillings by M-Pesa.
-        It covers processing and your initial screening appointment, and does not guarantee
-        acceptance.
+        A one-off registration fee applies to each package. You see the amount for the package
+        you choose when you apply, before any payment is taken.
       <?php endif; ?>
     </p>
   </div>

@@ -83,8 +83,9 @@ require_once __DIR__ . '/includes/header.php';
 
     <h2>3A. Registration fee</h2>
     <ul>
-      <li>Each donor package carries a one-off registration fee, published on the package before
-          you apply and shown again before you pay.</li>
+      <li>Each donor package carries a one-off registration fee. The amount for the package you
+          choose is shown to you during the application, and again before you pay. No payment is
+          taken until you confirm it on your own handset.</li>
       <li>The fee is charged in Kenyan shillings through M-Pesa. Donor compensation is separate
           and is paid to you in US dollars.</li>
       <li>The fee covers processing and verification of your application and your initial
