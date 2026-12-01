@@ -71,6 +71,13 @@ $me              = current_user();
       </span>
     </a>
 
+    <?php /* On phones the utility strip is dropped, so the two flags ride in
+             the header instead and the page keeps a single bar. */ ?>
+    <span class="header-flags" title="United States and Kenya">
+      <img src="<?= e(asset('img/flags/us.svg')) ?>" alt="United States" width="22" height="15">
+      <img src="<?= e(asset('img/flags/ke.svg')) ?>" alt="Kenya" width="22" height="15">
+    </span>
+
     <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false"
             aria-controls="primary-nav" aria-label="Open the main menu"><span></span></button>
 

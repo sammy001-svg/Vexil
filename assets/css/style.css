@@ -210,9 +210,15 @@ code, kbd, .mono {
 .nav a:hover { background-color: var(--bg-alt); color: var(--primary-700); text-decoration: none; }
 .nav a.is-active { color: var(--primary); background-color: var(--primary-100); }
 
-/* Links and separators that only make sense in the collapsed mobile menu. */
-.nav__only-mobile, .nav__sep { display: none; }
-@media (max-width: 1000px) { .nav__only-mobile { display: block; } }
+/* Links and separators that only make sense in the collapsed mobile menu.
+   Qualified with .nav a so these beat the `.nav a { display:block }` rule
+   above, which is more specific than a bare class on its own. */
+.nav a.nav__only-mobile,
+.nav .nav__sep { display: none; }
+@media (max-width: 1100px) {
+  .nav a.nav__only-mobile { display: flex; }
+  .nav .nav__sep { display: block; }
+}
 
 .header-actions { display: flex; align-items: center; gap: .6rem; }
 
@@ -228,7 +234,7 @@ code, kbd, .mono {
 .nav-toggle span::before, .nav-toggle span::after { content: ""; position: absolute; left: 0; }
 .nav-toggle span::before { top: -6px; } .nav-toggle span::after { top: 6px; }
 
-@media (max-width: 1000px) {
+@media (max-width: 1100px) {
   .nav-toggle { display: flex; }
   .site-header .wrap { flex-wrap: wrap; min-height: 66px; }
   .nav {
@@ -1082,6 +1088,71 @@ legend {
   .table--compare th, .table--compare td { padding: .7rem .6rem; }
   .table--compare .table__sub { display: none; }
   .table--compare .table__primary { font-size: .92rem; }
+}
+
+/* ===========================================================================
+   APP SHELL ON A PHONE
+   A responsive website and an app read differently. Below 860px the page
+   drops to a single header, insets its surfaces with a consistent gutter and
+   rounds them, so sections read as cards you can scroll through rather than
+   full-bleed web bands.
+   =========================================================================== */
+
+.header-flags { display: none; }
+
+@media (max-width: 860px) {
+
+  /* --- One bar, not two ------------------------------------------------- */
+  .topbar { display: none; }
+
+  .site-header {
+    position: sticky; top: 0; z-index: 70;
+    box-shadow: 0 1px 0 var(--line);
+  }
+  .site-header .wrap { min-height: 54px; }
+
+  .header-flags { display: inline-flex; gap: .25rem; margin-left: .15rem; }
+  .header-flags img {
+    width: 22px; height: 15px; border-radius: 2px;
+    border: 1px solid var(--line); object-fit: cover;
+  }
+
+  /* --- Consistent gutter, rounded surfaces ------------------------------ */
+  .wrap { padding-inline: 14px; }
+
+  .carousel {
+    margin: .7rem 14px 0;
+    border-radius: 16px;
+  }
+  .carousel__inner { padding-inline: 18px; }
+  .carousel__nav   { padding-inline: 18px; }
+  .carousel__meta  { right: 18px; }
+
+  .panel, .card, .stats, .tiers, .faq, .quote, .feature,
+  .next-action, .prompt, .session-card, .wcard-stage .wcard {
+    border-radius: 14px;
+  }
+
+  /* Sections become bands of cards rather than full-bleed slabs. */
+  .section { padding-block: 1.7rem; }
+  .section--tight { padding-block: 1.1rem; }
+
+  /* --- Tap targets ------------------------------------------------------ */
+  .btn { min-height: 44px; }
+  .btn--sm { min-height: 38px; }
+  .nav a { min-height: 44px; display: flex; align-items: center; }
+  .appbar__item { min-height: 54px; }
+
+  /* --- Type settles down ------------------------------------------------ */
+  h1 { font-size: clamp(1.5rem, 1.15rem + 1.8vw, 2rem); }
+  h2 { font-size: clamp(1.25rem, 1.05rem + 1vw, 1.6rem); }
+  .lede { font-size: 1rem; }
+}
+
+@media (max-width: 560px) {
+  /* Shorter hero so real content is visible without scrolling. */
+  .carousel__track { height: auto; }
+  .carousel__inner { padding-block: 2.2rem 3.8rem; }
 }
 
 /* --- Overflow containment -------------------------------------------------

@@ -47,9 +47,31 @@ function url($path = '')
 }
 
 /** Absolute URL for an asset. */
+/**
+ * URL for a file in assets/, with a cache-busting version stamp.
+ *
+ * .htaccess asks browsers to hold CSS and JS for a month, which is right for
+ * production but means an edit would otherwise never reach anyone who had
+ * already loaded the old file. Appending the file's modification time gives
+ * each revision its own URL, so a change is picked up immediately and an
+ * unchanged file still comes from cache.
+ */
 function asset($path)
 {
-    return url('assets/' . ltrim($path, '/'));
+    $path = ltrim($path, '/');
+    $url  = url('assets/' . $path);
+
+    // Only stamp things that are actually cached hard and change often.
+    if (preg_match('/\.(css|js)$/i', $path)) {
+        $file = BASE_PATH . '/assets/' . $path;
+        if (is_file($file)) {
+            $stamp = @filemtime($file);
+            if ($stamp) {
+                $url .= (strpos($url, '?') === false ? '?' : '&') . 'v=' . $stamp;
+            }
+        }
+    }
+    return $url;
 }
 
 /** Redirect and stop. */
