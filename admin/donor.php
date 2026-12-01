@@ -428,7 +428,7 @@ $completed  = (int) scalar('SELECT COUNT(*) FROM appointments WHERE user_id = ? 
             <div class="field">
               <label class="label" for="amount">Amount</label>
               <div class="input-group input-group--prefix">
-                <span class="input-group__addon"><?= e(CURRENCY_SYMBOL) ?></span>
+                <span class="input-group__addon"><?= e(CURRENCY) ?></span>
                 <input class="input" type="text" id="amount" name="amount" inputmode="decimal" placeholder="50.00">
               </div>
             </div>

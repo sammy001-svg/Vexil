@@ -148,9 +148,9 @@ $photoKeys = array_keys(photo_manifest());
               <span class="table__sub"><code><?= e($c['slug']) ?></code> &middot; <?= e($c['screening_level']) ?></span>
             </td>
             <td class="num"><strong><?= e(money($c['price_cents'])) ?></strong></td>
-            <td class="num">
+            <td class="num nowrap">
               <?php if ((int) $c['registration_fee_kes'] > 0): ?>
-                KES <?= number_format((int) $c['registration_fee_kes']) ?>
+                KES&nbsp;<?= number_format((int) $c['registration_fee_kes']) ?>
               <?php else: ?>
                 <span class="muted">free</span>
               <?php endif; ?>
@@ -204,7 +204,7 @@ $photoKeys = array_keys(photo_manifest());
           <div class="field">
             <label class="label" for="price">Compensation per collection <span class="req">*</span></label>
             <div class="input-group input-group--prefix">
-              <span class="input-group__addon"><?= e(CURRENCY_SYMBOL) ?></span>
+              <span class="input-group__addon"><?= e(CURRENCY) ?></span>
               <input class="input" type="text" id="price" name="price" inputmode="decimal" required
                      value="<?= e(number_format($f['price_cents'] / 100, 2, '.', '')) ?>">
             </div>

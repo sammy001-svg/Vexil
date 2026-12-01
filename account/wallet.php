@@ -168,7 +168,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="field">
                       <label class="label" for="amount">Amount to withdraw</label>
                       <div class="input-group input-group--prefix">
-                        <span class="input-group__addon"><?= e(CURRENCY_SYMBOL) ?></span>
+                        <span class="input-group__addon"><?= e(CURRENCY) ?></span>
                         <input class="input<?= isset($errors['amount']) ? ' is-invalid' : '' ?>" type="text"
                                id="amount" name="amount" inputmode="decimal"
                                value="<?= e($form['amount'] !== '' ? $form['amount'] : number_format($bal['available'] / 100, 2, '.', '')) ?>">

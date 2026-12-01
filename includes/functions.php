@@ -122,16 +122,72 @@ function nav_active($file)
 // ---------------------------------------------------------------------------
 
 /** Format an integer number of cents as currency. */
+/**
+ * The symbol to print in front of an amount, validated.
+ *
+ * A configured symbol is only trusted when it looks like one. A value that is
+ * long, or contains digits, is a misconfiguration rather than a currency sign,
+ * and printing it would corrupt every figure on the site: "262145200.00"
+ * instead of "$200.00". In that case fall back to the symbol for the currency
+ * code, and then to the code itself, which is always safe to show.
+ */
+function currency_symbol()
+{
+    static $symbol = null;
+    if ($symbol !== null) {
+        return $symbol;
+    }
+
+    $known = array(
+        'USD' => '$',  'KES' => 'KSh', 'EUR' => '&euro;', 'GBP' => '&pound;',
+        'JPY' => '&yen;', 'NGN' => '&#8358;', 'ZAR' => 'R', 'UGX' => 'USh',
+        'TZS' => 'TSh', 'CAD' => 'CA$', 'AUD' => 'A$', 'INR' => '&#8377;',
+    );
+    $code = defined('CURRENCY') ? strtoupper(trim((string) CURRENCY)) : 'USD';
+
+    $configured = defined('CURRENCY_SYMBOL') ? trim((string) CURRENCY_SYMBOL) : '';
+
+    // A real currency sign is short and has no digits in it.
+    $looksValid = $configured !== ''
+               && strlen($configured) <= 4
+               && !preg_match('/\d/', $configured);
+
+    if ($looksValid) {
+        return $symbol = $configured;
+    }
+
+    if ($configured !== '') {
+        error_log('Vexil: CURRENCY_SYMBOL is "' . $configured . '", which is not a usable '
+            . 'currency sign. Falling back to the symbol for ' . $code . '. '
+            . 'Check CURRENCY_SYMBOL in your .env.');
+    }
+
+    if (isset($known[$code])) {
+        return $symbol = $known[$code];
+    }
+    return $symbol = ($code !== '' ? $code . ' ' : '$');
+}
+
+/** True when the configured symbol was rejected, so the admin can be told. */
+function currency_symbol_is_fallback()
+{
+    $configured = defined('CURRENCY_SYMBOL') ? trim((string) CURRENCY_SYMBOL) : '';
+    if ($configured === '') {
+        return false;
+    }
+    return !(strlen($configured) <= 4 && !preg_match('/\d/', $configured));
+}
+
 function money($cents, $withCode = false)
 {
-    $s = CURRENCY_SYMBOL . number_format(((int) $cents) / 100, 2);
+    $s = currency_symbol() . number_format(((int) $cents) / 100, 2);
     return $withCode ? $s . ' ' . CURRENCY : $s;
 }
 
 /** Format currency with no decimals, for headline prices. */
 function money_short($cents)
 {
-    return CURRENCY_SYMBOL . number_format(((int) $cents) / 100, 0);
+    return currency_symbol() . number_format(((int) $cents) / 100, 0);
 }
 
 /** Format a date stored in the database. */

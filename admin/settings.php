@@ -104,7 +104,7 @@ foreach ($fields as $group) {
                 <?php elseif ($meta[1] === 'money'): ?>
                   <label class="label" for="<?= e($key) ?>"><?= e($meta[0]) ?></label>
                   <div class="input-group input-group--prefix">
-                    <span class="input-group__addon"><?= e(CURRENCY_SYMBOL) ?></span>
+                    <span class="input-group__addon"><?= e(CURRENCY) ?></span>
                     <input class="input" type="text" id="<?= e($key) ?>" name="<?= e($key) ?>"
                            inputmode="decimal" value="<?= e($values[$key]) ?>">
                   </div>
@@ -137,7 +137,13 @@ foreach ($fields as $group) {
             <dt>Base URL</dt><dd><?= e(base_url()) ?></dd>
             <dt>Mail transport</dt><dd><?= e(MAIL_TRANSPORT) ?></dd>
             <dt>Mail from</dt><dd><?= e(MAIL_FROM) ?></dd>
-            <dt>Currency</dt><dd><?= e(CURRENCY) ?></dd>
+            <dt>Currency</dt>
+            <dd>
+              <?= e(CURRENCY) ?> &middot; <?= currency_symbol() ?>
+              <?php if (currency_symbol_is_fallback()): ?>
+                <?= badge('rejected', 'symbol rejected') ?>
+              <?php endif; ?>
+            </dd>
             <dt>Company timezone</dt><dd><?= e(APP_TIMEZONE) ?></dd>
             <dt>Collection timezone</dt><dd><?= e(COLLECTION_TIMEZONE) ?></dd>
             <dt>Donor age range</dt><dd><?= (int) MIN_DONOR_AGE ?> to <?= (int) MAX_DONOR_AGE ?></dd>
@@ -155,6 +161,28 @@ foreach ($fields as $group) {
           </dl>
         </div>
       </div>
+
+      <?php if (currency_symbol_is_fallback()): ?>
+        <div class="panel" style="margin-bottom:1.4rem;border-top:3px solid var(--bad)">
+          <div class="panel__head"><h2>Currency symbol is misconfigured</h2></div>
+          <div class="panel__body">
+            <p style="font-size:.92rem">
+              <code>CURRENCY_SYMBOL</code> is set to
+              <code><?= e(CURRENCY_SYMBOL) ?></code>, which is not a usable currency sign.
+              Left alone it would print in front of every amount on the site, so
+              <?= e(money(20000)) ?> would read as
+              <code><?= e(CURRENCY_SYMBOL . '200.00') ?></code>.
+            </p>
+            <p style="font-size:.92rem">
+              Vexil is ignoring it and using <strong><?= currency_symbol() ?></strong> instead,
+              so the figures you see are correct. To clear this warning, fix
+              <code>CURRENCY_SYMBOL</code> in your <code>.env</code> &mdash; for
+              <?= e(CURRENCY) ?> it should be <code><?= currency_symbol() ?></code> &mdash;
+              or remove the line entirely and let Vexil choose it.
+            </p>
+          </div>
+        </div>
+      <?php endif; ?>
 
       <div class="panel">
         <div class="panel__head"><h2>Housekeeping</h2></div>

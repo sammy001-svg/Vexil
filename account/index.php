@@ -247,7 +247,7 @@ require_once __DIR__ . '/../includes/header.php';
                   <div class="wcard__label">Available to withdraw</div>
                   <div class="wcard__amount"
                        data-countup="<?= e(number_format($bal['available'] / 100, 2, '.', '')) ?>"
-                       data-prefix="<?= e(CURRENCY_SYMBOL) ?>"><?= e(money($bal['available'])) ?></div>
+                       data-prefix="<?= e(currency_symbol()) ?>"><?= e(money($bal['available'])) ?></div>
 
                   <div class="wcard__foot">
                     <div>
@@ -271,28 +271,28 @@ require_once __DIR__ . '/../includes/header.php';
                   <span class="wbit__label">Pending</span>
                   <span class="wbit__value"
                         data-countup="<?= e(number_format($bal['pending'] / 100, 2, '.', '')) ?>"
-                        data-prefix="<?= e(CURRENCY_SYMBOL) ?>"><?= e(money($bal['pending'])) ?></span>
+                        data-prefix="<?= e(currency_symbol()) ?>"><?= e(money($bal['pending'])) ?></span>
                   <span class="wbit__note">Booked, not collected</span>
                 </div>
                 <div class="wbit wbit--available">
                   <span class="wbit__label">Available</span>
                   <span class="wbit__value"
                         data-countup="<?= e(number_format($bal['available'] / 100, 2, '.', '')) ?>"
-                        data-prefix="<?= e(CURRENCY_SYMBOL) ?>"><?= e(money($bal['available'])) ?></span>
+                        data-prefix="<?= e(currency_symbol()) ?>"><?= e(money($bal['available'])) ?></span>
                   <span class="wbit__note">Ready to withdraw</span>
                 </div>
                 <div class="wbit wbit--paid">
                   <span class="wbit__label">Paid out</span>
                   <span class="wbit__value"
                         data-countup="<?= e(number_format($bal['paid'] / 100, 2, '.', '')) ?>"
-                        data-prefix="<?= e(CURRENCY_SYMBOL) ?>"><?= e(money($bal['paid'])) ?></span>
+                        data-prefix="<?= e(currency_symbol()) ?>"><?= e(money($bal['paid'])) ?></span>
                   <span class="wbit__note"><?= $completed ?> session<?= $completed === 1 ? '' : 's' ?> done</span>
                 </div>
                 <div class="wbit wbit--lifetime">
                   <span class="wbit__label">Lifetime</span>
                   <span class="wbit__value"
                         data-countup="<?= e(number_format($bal['lifetime'] / 100, 2, '.', '')) ?>"
-                        data-prefix="<?= e(CURRENCY_SYMBOL) ?>"><?= e(money($bal['lifetime'])) ?></span>
+                        data-prefix="<?= e(currency_symbol()) ?>"><?= e(money($bal['lifetime'])) ?></span>
                   <span class="wbit__note">Earned to date</span>
                 </div>
               </div>
