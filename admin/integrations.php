@@ -81,13 +81,23 @@ $sms   = sms_readiness();
 $mp    = mpesa_readiness();
 $admin = is_super_admin();
 
-/** Render the "where is this value from" note beside a field. */
+/**
+ * Render the "where is this value from" note beside a field.
+ *
+ * Only a secret pinned in .env is genuinely uneditable. An operational
+ * setting sitting in .env is just the current default, and saving here
+ * replaces it, so the two must not read the same.
+ */
 function src_note($const)
 {
     $s = cred_source($const);
+
     if ($s === 'env') {
-        return '<span class="chip" style="border-color:#EFDFBC;background:var(--warn-bg);color:var(--warn)">'
-             . 'set in .env &mdash; not editable here</span>';
+        if (cred_locked($const)) {
+            return '<span class="chip" style="border-color:#EFDFBC;background:var(--warn-bg);color:var(--warn)">'
+                 . 'secret set in .env &mdash; not editable here</span>';
+        }
+        return '<span class="chip">default from .env &mdash; you can override it</span>';
     }
     if ($s === 'panel') {
         return '<span class="chip" style="border-color:#C6E3D2;color:var(--ok)">saved here</span>';
@@ -355,16 +365,28 @@ function src_note($const)
 <div class="panel mt-2" style="margin-top:1.4rem">
   <div class="panel__head"><h2>Where these values come from</h2></div>
   <div class="panel__body">
-    <p style="font-size:.92rem">
-      A value set in <code>.env</code> always wins and cannot be edited here &mdash; those fields
-      are shown disabled and marked <em>set in .env</em>. Anything else is saved in the database,
-      encrypted, and is editable on this page.
-    </p>
+    <table class="table" style="margin-bottom:1rem">
+      <thead><tr><th>Kind</th><th>Which wins</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="table__primary">Secrets<span class="table__sub">API key, consumer key and secret, passkey</span></td>
+          <td><code>.env</code> &rarr; this page</td>
+          <td>A secret pinned in <code>.env</code> cannot be changed from here, so a stolen admin
+              session cannot swap your live payment keys for someone else's.</td>
+        </tr>
+        <tr>
+          <td class="table__primary">Settings<span class="table__sub">driver, environment, shortcode, sender ID, toggles</span></td>
+          <td>this page &rarr; <code>.env</code></td>
+          <td>These are switches an operator flips day to day. <code>.env</code> supplies the
+              starting default; saving here replaces it, and clearing a value falls back to it.</td>
+        </tr>
+      </tbody>
+    </table>
+
     <p style="font-size:.92rem;margin-bottom:0">
-      That split lets a production server keep its secrets in a file outside the database, while
-      an operator with only cPanel and a browser can still get the system running. Secrets are
-      never shown back to you in full: fields display a mask, and leaving one blank keeps the
-      value already stored.
+      Secrets saved here are <strong>encrypted at rest</strong>, so a database dump does not
+      reveal them, and they are never shown back to you in full: fields display a mask, and
+      leaving one blank keeps the value already stored.
     </p>
   </div>
 </div>
