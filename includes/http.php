@@ -55,6 +55,37 @@ function http_get($url, array $headers = array(), $timeout = 20, &$code = null, 
     return http_request('GET', $url, null, $headers, $timeout, $code, $error);
 }
 
+/**
+ * Turn a raw transport error into something an operator can act on.
+ *
+ * The common one on a fresh Windows PHP is a missing CA bundle, which reads
+ * as a certificate problem and looks alarming. Certificate verification is
+ * never weakened to work around it: an unverified TLS connection to a payment
+ * gateway is worse than a failed one.
+ */
+function http_explain_error($raw)
+{
+    $r = strtolower((string) $raw);
+
+    if (strpos($r, 'certificate') !== false || strpos($r, 'ssl') !== false) {
+        return $raw . ' -- this usually means PHP has no CA bundle configured, '
+             . 'not that the remote server is untrustworthy. Download cacert.pem from '
+             . 'https://curl.se/ca/cacert.pem and point curl.cainfo and openssl.cafile at it '
+             . 'in php.ini, then restart PHP. Most Linux and cPanel hosts already have this '
+             . 'set up, so it is normally only a local development problem.';
+    }
+    if (strpos($r, 'could not resolve host') !== false) {
+        return $raw . ' -- the server has no working DNS or no internet access.';
+    }
+    if (strpos($r, 'timed out') !== false || strpos($r, 'timeout') !== false) {
+        return $raw . ' -- the remote service did not answer in time. Try again shortly.';
+    }
+    if (strpos($r, 'connection refused') !== false) {
+        return $raw . ' -- nothing is listening at that address. Check the endpoint URL.';
+    }
+    return $raw;
+}
+
 /** Shared transport. */
 function http_request($method, $url, $body, array $headers, $timeout, &$code, &$error)
 {
@@ -86,6 +117,7 @@ function http_request($method, $url, $body, array $headers, $timeout, &$code, &$
 
         if ($response === false) {
             $error = $cerr !== '' ? $cerr : 'cURL request failed';
+            $error = http_explain_error($error);
             return false;
         }
         return $response;

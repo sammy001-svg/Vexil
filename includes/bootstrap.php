@@ -82,6 +82,8 @@ require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/images.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/http.php';
+require_once __DIR__ . '/crypto.php';
+require_once __DIR__ . '/integrations.php';
 require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/sms.php';
 require_once __DIR__ . '/mpesa.php';

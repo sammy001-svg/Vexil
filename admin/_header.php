@@ -42,6 +42,7 @@ $navGroups = array(
     ),
     'System' => array(
         array('staff.php',        'Staff Accounts', 0),
+        array('integrations.php', 'Integrations',   0),
         array('settings.php',     'Settings',       0),
         array('audit.php',        'Audit Log',      0),
     ),

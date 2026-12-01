@@ -440,9 +440,23 @@ function scalar_safe($sql, $params = array(), $default = 0)
 }
 
 /** Read a setting from the database with an in-request cache. */
-function setting($key, $default = '')
+/**
+ * Forget the cached settings so the next read hits the database.
+ * Called by setting_set(), so a save followed by a read in the same request
+ * sees the new value rather than the one loaded at the top of the page.
+ */
+function setting_cache_clear()
+{
+    setting(null, null, true);
+}
+
+function setting($key, $default = '', $flush = false)
 {
     static $cache = null;
+    if ($flush) {
+        $cache = null;
+        return null;
+    }
     if ($cache === null) {
         $cache = array();
         try {
@@ -460,6 +474,7 @@ function setting_set($key, $value)
 {
     q('INSERT INTO settings (skey, sval) VALUES (?, ?) ON DUPLICATE KEY UPDATE sval = VALUES(sval)',
         array($key, (string) $value));
+    setting_cache_clear();
 }
 
 /** Queue an in-app notification for a donor. */

@@ -95,7 +95,7 @@ function send_sms($to, $message, array $opts = array())
     $userId   = isset($opts['user_id'])  ? (int) $opts['user_id'] : null;
     $template = isset($opts['template']) ? $opts['template'] : null;
 
-    if (!defined('SMS_ENABLED') || !SMS_ENABLED || setting('sms_enabled', '1') !== '1') {
+    if (!cred('SMS_ENABLED', true) || setting('sms_enabled', '1') !== '1') {
         sms_record($userId, (string) $to, $message, $template, 'logged', null,
             'SMS is switched off', null);
         return false;
@@ -113,7 +113,7 @@ function send_sms($to, $message, array $opts = array())
         return false;
     }
 
-    $driver   = defined('SMS_DRIVER') ? SMS_DRIVER : 'log';
+    $driver   = cred('SMS_DRIVER', 'log');
     $error    = null;
     $provId   = null;
     $response = null;
@@ -156,26 +156,28 @@ function sms_user(array $user, $message, $template = null)
  */
 function sms_driver_shanfix($number, $message, &$providerId, &$error, &$response)
 {
-    $url = defined('SHANFIX_SMS_URL') ? trim(SHANFIX_SMS_URL) : '';
+    $url = trim((string) cred('SHANFIX_SMS_URL', ''));
     if ($url === '') {
-        $error = 'SHANFIX_SMS_URL is not set in includes/config.php';
+        $error = 'No SMS endpoint is configured. Set it in Admin > Integrations.';
         return false;
     }
 
     $payload = array(
-        'api_key'   => defined('SHANFIX_SMS_KEY') ? SHANFIX_SMS_KEY : '',
-        'sender_id' => setting('sms_sender_id', defined('SHANFIX_SMS_SENDER') ? SHANFIX_SMS_SENDER : 'VEXIL'),
+        'api_key'   => cred('SHANFIX_SMS_KEY', ''),
+        'sender_id' => setting('sms_sender_id', cred('SHANFIX_SMS_SENDER', 'VEXIL')),
         'phone'     => $number,
         'message'   => $message,
     );
-    if (defined('SHANFIX_SMS_USERNAME') && SHANFIX_SMS_USERNAME !== '') {
-        $payload['username'] = SHANFIX_SMS_USERNAME;
+    $smsUser = trim((string) cred('SHANFIX_SMS_USERNAME', ''));
+    if ($smsUser !== '') {
+        $payload['username'] = $smsUser;
     }
 
     $headers = array('Content-Type: application/json', 'Accept: application/json');
-    if (defined('SHANFIX_SMS_KEY') && SHANFIX_SMS_KEY !== '') {
-        $headers[] = 'Authorization: Bearer ' . SHANFIX_SMS_KEY;
-        $headers[] = 'X-API-Key: ' . SHANFIX_SMS_KEY;
+    $smsKey = trim((string) cred('SHANFIX_SMS_KEY', ''));
+    if ($smsKey !== '') {
+        $headers[] = 'Authorization: Bearer ' . $smsKey;
+        $headers[] = 'X-API-Key: ' . $smsKey;
     }
 
     $body = http_post_json($url, $payload, $headers, 20, $httpCode, $curlError);
@@ -273,7 +275,7 @@ function sms_record($userId, $number, $message, $template, $status, $providerId,
             'msisdn'      => substr($number, 0, 20),
             'message'     => $message,
             'template'    => $template,
-            'provider'    => defined('SMS_DRIVER') ? SMS_DRIVER : 'log',
+            'provider'    => cred('SMS_DRIVER', 'log'),
             'status'      => $status,
             'provider_id' => $providerId ? substr($providerId, 0, 80) : null,
             'parts'       => sms_parts($message),

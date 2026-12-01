@@ -185,6 +185,32 @@ under **Admin → Email Log**, including a rendered preview of exactly what was 
 
 ---
 
+## 6A. Configuring integrations
+
+**Admin → Integrations** is where the SMS gateway and M-Pesa are set up. Nothing needs a file
+edit, which matters on cPanel where an operator may only have a browser.
+
+Two rules govern where a value comes from:
+
+| | Order of precedence | Why |
+|---|---|---|
+| **Secrets** — API key, consumer key/secret, passkey | `.env` → panel → config default | A compromised admin session must not be able to swap live payment keys |
+| **Settings** — driver, environment, shortcode, sender ID, toggles | panel → `.env` → config default | These are switches an operator flips day to day |
+
+A secret pinned in `.env` shows as disabled and marked *set in .env*. Everything else is
+editable, and clearing it falls back to whatever `.env` says.
+
+Secrets saved through the panel are **encrypted at rest** (AES-256-CBC, encrypt-then-MAC) using
+`APP_KEY`, or `storage/app.key` which is generated on first use and is gitignored. A database
+dump does not reveal your Daraja passkey. Secrets are never shown back in full — fields display
+a mask, and leaving one blank keeps the stored value.
+
+Both integrations have a **test button**. The M-Pesa one requests a real Daraja access token:
+it moves no money and is the only way to be certain your keys and environment match. The SMS
+one sends a real (chargeable) message.
+
+---
+
 ## 7. SMS notifications (Shanfix SMS)
 
 Vexil sends a short SMS alongside the email at every moment that matters. Configure it in

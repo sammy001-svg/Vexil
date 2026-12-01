@@ -21,7 +21,7 @@
 
 function mpesa_base_url()
 {
-    $env = defined('MPESA_ENV') ? MPESA_ENV : 'sandbox';
+    $env = cred('MPESA_ENV', 'sandbox');
     return $env === 'production'
         ? 'https://api.safaricom.co.ke'
         : 'https://sandbox.safaricom.co.ke';
@@ -31,7 +31,7 @@ function mpesa_base_url()
 function mpesa_configured()
 {
     foreach (array('MPESA_CONSUMER_KEY', 'MPESA_CONSUMER_SECRET', 'MPESA_SHORTCODE', 'MPESA_PASSKEY') as $c) {
-        if (!defined($c) || trim(constant($c)) === '') {
+        if (trim((string) cred($c, '')) === '') {
             return false;
         }
     }
@@ -41,7 +41,7 @@ function mpesa_configured()
 /** True when M-Pesa should be used at all. */
 function mpesa_enabled()
 {
-    return defined('MPESA_ENABLED') && MPESA_ENABLED
+    return cred('MPESA_ENABLED', true)
         && setting('mpesa_enabled', '1') === '1'
         && mpesa_configured();
 }
@@ -49,14 +49,14 @@ function mpesa_enabled()
 /** A specific, human-readable reason M-Pesa is unavailable, or null. */
 function mpesa_unavailable_reason()
 {
-    if (!defined('MPESA_ENABLED') || !MPESA_ENABLED) {
-        return 'M-Pesa is switched off in includes/config.php (MPESA_ENABLED).';
+    if (!cred('MPESA_ENABLED', true)) {
+        return 'M-Pesa is switched off in your configuration (MPESA_ENABLED).';
     }
     if (setting('mpesa_enabled', '1') !== '1') {
         return 'M-Pesa is switched off in Admin > Settings.';
     }
     if (!mpesa_configured()) {
-        return 'M-Pesa credentials are not filled in yet in includes/config.php '
+        return 'M-Pesa credentials are not filled in yet. Set them in Admin > Integrations '
              . '(consumer key, consumer secret, shortcode and passkey are all required).';
     }
     if (!http_available()) {
@@ -68,8 +68,9 @@ function mpesa_unavailable_reason()
 /** The callback URL Safaricom will POST the result to. */
 function mpesa_callback_url()
 {
-    if (defined('MPESA_CALLBACK_URL') && trim(MPESA_CALLBACK_URL) !== '') {
-        return trim(MPESA_CALLBACK_URL);
+    $custom = trim((string) cred('MPESA_CALLBACK_URL', ''));
+    if ($custom !== '') {
+        return $custom;
     }
     return url('mpesa-callback.php');
 }
@@ -99,7 +100,7 @@ function mpesa_oauth_token(&$error = null)
     }
 
     $url  = mpesa_base_url() . '/oauth/v1/generate?grant_type=client_credentials';
-    $auth = base64_encode(MPESA_CONSUMER_KEY . ':' . MPESA_CONSUMER_SECRET);
+    $auth = base64_encode(cred('MPESA_CONSUMER_KEY') . ':' . cred('MPESA_CONSUMER_SECRET'));
 
     $body = http_get($url, array('Authorization: Basic ' . $auth), 20, $code, $cerr);
 
@@ -110,7 +111,7 @@ function mpesa_oauth_token(&$error = null)
     if ($code !== 200) {
         $error = 'Safaricom rejected the credentials (HTTP ' . $code . '). '
                . 'Check MPESA_CONSUMER_KEY and MPESA_CONSUMER_SECRET, and that your '
-               . 'Daraja app is for the ' . (defined('MPESA_ENV') ? MPESA_ENV : 'sandbox') . ' environment.';
+               . 'Daraja app is for the ' . cred('MPESA_ENV', 'sandbox') . ' environment.';
         return null;
     }
 
@@ -138,7 +139,7 @@ function mpesa_oauth_token(&$error = null)
 /** The Lipa na M-Pesa password: base64(shortcode + passkey + timestamp). */
 function mpesa_password($timestamp)
 {
-    return base64_encode(MPESA_SHORTCODE . MPESA_PASSKEY . $timestamp);
+    return base64_encode(cred('MPESA_SHORTCODE') . cred('MPESA_PASSKEY') . $timestamp);
 }
 
 /**
@@ -185,16 +186,17 @@ function mpesa_stk_push($number, $amountKes, $reference, $desc, array &$out = ar
     }
 
     $timestamp = date('YmdHis');
-    $isTill    = defined('MPESA_TYPE') && MPESA_TYPE === 'till';
+    $isTill    = cred('MPESA_TYPE', 'paybill') === 'till';
 
     $payload = array(
-        'BusinessShortCode' => MPESA_SHORTCODE,
+        'BusinessShortCode' => cred('MPESA_SHORTCODE'),
         'Password'          => mpesa_password($timestamp),
         'Timestamp'         => $timestamp,
         'TransactionType'   => $isTill ? 'CustomerBuyGoodsOnline' : 'CustomerPayBillOnline',
         'Amount'            => $amountKes,
         'PartyA'            => $msisdn,
-        'PartyB'            => defined('MPESA_PARTY_B') && MPESA_PARTY_B !== '' ? MPESA_PARTY_B : MPESA_SHORTCODE,
+        'PartyB'            => trim((string) cred('MPESA_PARTY_B', '')) !== ''
+                               ? cred('MPESA_PARTY_B') : cred('MPESA_SHORTCODE'),
         'PhoneNumber'       => $msisdn,
         'CallBackURL'       => mpesa_callback_url(),
         'AccountReference'  => substr(preg_replace('/[^A-Za-z0-9\-]/', '', $reference), 0, 12),
@@ -257,7 +259,7 @@ function mpesa_stk_query($checkoutRequestId, &$error = null)
 
     $timestamp = date('YmdHis');
     $payload = array(
-        'BusinessShortCode' => MPESA_SHORTCODE,
+        'BusinessShortCode' => cred('MPESA_SHORTCODE'),
         'Password'          => mpesa_password($timestamp),
         'Timestamp'         => $timestamp,
         'CheckoutRequestID' => $checkoutRequestId,
@@ -339,10 +341,10 @@ function mpesa_friendly_error(array $json, $httpCode)
     }
     if (stripos($raw, 'shortcode') !== false || stripos($raw, 'merchant') !== false) {
         return 'The M-Pesa shortcode or passkey is not configured correctly. '
-             . 'Check MPESA_SHORTCODE and MPESA_PASSKEY.';
+             . 'Check the shortcode and passkey in Admin > Integrations.';
     }
     if ($httpCode === 404) {
-        return 'Safaricom endpoint not found. Check MPESA_ENV is set to the right environment.';
+        return 'Safaricom endpoint not found. Check the environment in Admin > Integrations.';
     }
     if ($raw !== '') {
         return $raw;
