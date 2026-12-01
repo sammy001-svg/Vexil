@@ -210,6 +210,10 @@ code, kbd, .mono {
 .nav a:hover { background-color: var(--bg-alt); color: var(--primary-700); text-decoration: none; }
 .nav a.is-active { color: var(--primary); background-color: var(--primary-100); }
 
+/* Links and separators that only make sense in the collapsed mobile menu. */
+.nav__only-mobile, .nav__sep { display: none; }
+@media (max-width: 1000px) { .nav__only-mobile { display: block; } }
+
 .header-actions { display: flex; align-items: center; gap: .6rem; }
 
 .nav-toggle {
@@ -1006,6 +1010,20 @@ legend {
      The sign-in and join actions live in the bottom app bar instead. */
   .site-header .wrap { min-height: 56px; gap: .75rem; }
   .header-actions { display: none; }
+
+  /* Sign out and account links move into the menu, which lets the portal
+     sidebar drop its footer and start the real content far sooner. */
+  .nav__sep {
+    display: block; height: 1px; background-color: var(--line);
+    margin: .45rem .5rem;
+  }
+  .side__foot { display: none; }
+  .side__nav { border-bottom: 0; }
+
+  /* Tighter identity card so the page content is not pushed off screen. */
+  .donor-card__avatar { width: 40px; height: 40px; font-size: .92rem; }
+  .donor-card__id { padding: .5rem .65rem; }
+  .donor-card__id-value { font-size: .86rem; }
   .brand__mark { width: 32px; height: 32px; }
   .brand__name { font-size: 1.08rem; }
   .brand__sub  { font-size: .58rem; }

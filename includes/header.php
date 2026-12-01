@@ -82,6 +82,22 @@ $me              = current_user();
       <a href="<?= e(url('about.php')) ?>"<?= nav_active('about.php') ?>>About</a>
       <a href="<?= e(url('faq.php')) ?>"<?= nav_active('faq.php') ?>>FAQ</a>
       <a href="<?= e(url('contact.php')) ?>"<?= nav_active('contact.php') ?>>Contact</a>
+
+      <?php /* Account actions live in the header bar on desktop, which is
+               hidden on phones. Repeat them inside the menu so a signed-in
+               donor can always reach their account and sign out. */ ?>
+      <?php if ($me): ?>
+        <span class="nav__sep" aria-hidden="true"></span>
+        <a class="nav__only-mobile" href="<?= e(url('account/')) ?>">My dashboard</a>
+        <?php if (is_admin()): ?>
+          <a class="nav__only-mobile" href="<?= e(url('admin/')) ?>">Administration</a>
+        <?php endif; ?>
+        <a class="nav__only-mobile" href="<?= e(url('logout.php')) ?>">Sign out</a>
+      <?php else: ?>
+        <span class="nav__sep" aria-hidden="true"></span>
+        <a class="nav__only-mobile" href="<?= e(url('login.php')) ?>">Sign in</a>
+        <a class="nav__only-mobile" href="<?= e(url('register.php')) ?>">Become a donor</a>
+      <?php endif; ?>
     </nav>
 
     <div class="header-actions">
