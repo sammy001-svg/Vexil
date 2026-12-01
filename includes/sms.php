@@ -148,53 +148,131 @@ function sms_user(array $user, $message, $template = null)
 // ---------------------------------------------------------------------------
 
 /**
+ * The Shanfix send endpoint.
+ *
+ * The API answers at /api/v1/sendsms (and /api/v1/sendsms.php, which is a
+ * route rather than a file). Operators routinely paste just the portal host
+ * instead, which would otherwise 404 or return an HTML login page, so a URL
+ * carrying no path of its own gets the send path added.
+ *
+ * Only a bare host is completed. A URL with any path is left exactly as
+ * given: guessing at one would mangle a perfectly good endpoint that happens
+ * not to be spelled the way we expect.
+ */
+function shanfix_endpoint()
+{
+    $url = trim((string) cred('SHANFIX_SMS_URL', ''));
+    if ($url === '') {
+        return '';
+    }
+
+    $path = (string) parse_url($url, PHP_URL_PATH);
+    if ($path !== '' && trim($path, '/') !== '') {
+        return $url;
+    }
+
+    return rtrim($url, '/') . '/api/v1/sendsms';
+}
+
+/**
+ * The Client ID half of the credential pair.
+ *
+ * Shanfix identifies a caller by Client ID *and* API key. Earlier versions of
+ * Vexil stored this under SHANFIX_SMS_USERNAME and sent it as a "username"
+ * field, which the API ignores - so the Client ID never arrived and every
+ * request came back 401. The old name is still read so an existing install
+ * keeps working without being re-entered.
+ */
+function shanfix_client_id()
+{
+    $id = trim((string) cred('SHANFIX_SMS_CLIENT_ID', ''));
+    if ($id !== '') {
+        return $id;
+    }
+    return trim((string) cred('SHANFIX_SMS_USERNAME', ''));
+}
+
+/**
  * POST a message to Shanfix SMS.
  *
- * Shanfix is configured through SHANFIX_SMS_URL / _KEY / _SENDER in config.php.
- * The request body and the success test are deliberately tolerant, because
- * gateways differ in what they call things.
+ * The contract, from the gateway's own API controller:
+ *
+ *   POST <base>/api/v1/sendsms
+ *   X-Client-Id: <client id>      (or client_id in the body)
+ *   X-Api-Key:   <api key>        (or api_key in the body)
+ *   {"to": "2547...", "message": "...", "sender_id": "VEXIL"}
+ *
+ *   200 {"success":true,"message_id":123,"units_charged":1,"remaining_units":"498.00"}
+ *   4xx {"success":false,"error":"Unauthorized: Missing Client ID or API Key"}
+ *
+ * sender_id is optional: left out, the gateway uses the account's default
+ * approved sender. It is sent when one is configured, because an operator who
+ * has set one expects it to be used.
+ *
+ * Credentials go in both the headers and the body. The headers are what the
+ * gateway reads first; the body is its documented fallback, and it survives a
+ * proxy that strips unknown headers.
  */
 function sms_driver_shanfix($number, $message, &$providerId, &$error, &$response)
 {
-    $url = trim((string) cred('SHANFIX_SMS_URL', ''));
+    $url = shanfix_endpoint();
     if ($url === '') {
         $error = 'No SMS endpoint is configured. Set it in Admin > Integrations.';
         return false;
     }
 
+    $clientId = shanfix_client_id();
+    $key      = trim((string) cred('SHANFIX_SMS_KEY', ''));
+
+    // Fail here rather than spend a request learning it: the gateway answers
+    // this exact case with 401, which reads like a wrong key and sends people
+    // off regenerating credentials that were never the problem.
+    if ($clientId === '' || $key === '') {
+        $error = 'Shanfix needs a Client ID and an API key, and '
+               . ($clientId === '' && $key === '' ? 'neither is'
+                 : ($clientId === '' ? 'the Client ID is' : 'the API key is'))
+               . ' missing. Both are on the API page of your Shanfix Bulk SMS portal. '
+               . 'Enter them in Admin > Integrations.';
+        return false;
+    }
+
     $payload = array(
-        'api_key'   => cred('SHANFIX_SMS_KEY', ''),
-        'sender_id' => setting('sms_sender_id', cred('SHANFIX_SMS_SENDER', 'VEXIL')),
-        'phone'     => $number,
+        'to'        => $number,
         'message'   => $message,
+        'client_id' => $clientId,
+        'api_key'   => $key,
     );
-    $smsUser = trim((string) cred('SHANFIX_SMS_USERNAME', ''));
-    if ($smsUser !== '') {
-        $payload['username'] = $smsUser;
+
+    $sender = trim((string) setting('sms_sender_id', cred('SHANFIX_SMS_SENDER', '')));
+    if ($sender !== '') {
+        $payload['sender_id'] = $sender;
     }
 
-    $headers = array('Content-Type: application/json', 'Accept: application/json');
-    $smsKey = trim((string) cred('SHANFIX_SMS_KEY', ''));
-    if ($smsKey !== '') {
-        $headers[] = 'Authorization: Bearer ' . $smsKey;
-        $headers[] = 'X-API-Key: ' . $smsKey;
-    }
+    $headers = array(
+        'Content-Type: application/json',
+        'Accept: application/json',
+        'X-Client-Id: ' . $clientId,
+        'X-Api-Key: ' . $key,
+    );
 
-    $body = http_post_json($url, $payload, $headers, 20, $httpCode, $curlError);
+    $body     = http_post_json($url, $payload, $headers, 20, $httpCode, $curlError);
     $response = is_string($body) ? substr($body, 0, 2000) : '';
 
     if ($body === false) {
         $error = 'Could not reach Shanfix SMS: ' . $curlError;
         return false;
     }
+
     if ($httpCode < 200 || $httpCode >= 300) {
-        $error = 'Shanfix SMS returned HTTP ' . $httpCode;
+        // Show what the gateway actually said. "HTTP 401" on its own tells an
+        // operator nothing about which of the two credentials is at fault.
+        $error = sms_http_error_text($httpCode, $body);
         return false;
     }
 
     $json = json_decode($body, true);
     if (!is_array($json)) {
-        // Some gateways answer with a bare "OK" or an id. Treat 2xx as success.
+        // A bare "OK" or an id. Treat 2xx as success.
         $providerId = null;
         return true;
     }
@@ -239,6 +317,44 @@ function sms_driver_shanfix($number, $message, &$providerId, &$error, &$response
     }
 
     return true; // 2xx with nothing that looks like a failure
+}
+
+/**
+ * Turn a non-2xx reply into something an operator can act on: the gateway's
+ * own words, plus what that status usually means on this API.
+ */
+function sms_http_error_text($httpCode, $body)
+{
+    $said = '';
+    $json = is_string($body) ? json_decode($body, true) : null;
+    if (is_array($json)) {
+        $said = sms_error_text($json);
+    } elseif (is_string($body) && trim($body) !== '' && stripos($body, '<html') === false) {
+        $said = substr(trim($body), 0, 240);
+    }
+
+    $hints = array(
+        400 => 'The gateway rejected the message itself - check the sender ID is approved '
+             . 'on your account, and that the number is a valid Kenyan mobile.',
+        401 => 'Shanfix did not accept the credentials. Both the Client ID and the API key '
+             . 'must match a pair on the API page of your Shanfix Bulk SMS portal.',
+        403 => 'The credentials are valid but the account is suspended. Check its balance '
+             . 'and standing in the Shanfix portal.',
+        404 => 'That endpoint does not exist. The send address is '
+             . '<your-shanfix-host>/api/v1/sendsms.',
+        429 => 'Too many requests in one minute (the limit is 60 single sends). This one was '
+             . 'not sent; it will need sending again.',
+        503 => 'Shanfix reports the SMS service is unavailable. Nothing is wrong at this end.',
+    );
+
+    $out = 'Shanfix SMS returned HTTP ' . (int) $httpCode;
+    if ($said !== '') {
+        $out .= ': ' . $said;
+    }
+    if (isset($hints[(int) $httpCode])) {
+        $out .= ' - ' . $hints[(int) $httpCode];
+    }
+    return substr($out, 0, 480);
 }
 
 /** Best-effort error string out of a gateway response. */

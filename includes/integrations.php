@@ -58,6 +58,9 @@ function env_is_set($name)
  */
 function cred_is_secret($name)
 {
+    // The Client ID is an identifier, not a secret - it is shown in the panel
+    // so an operator can check it against the portal at a glance. Only the key
+    // beside it is hidden.
     return in_array($name, array(
         'SHANFIX_SMS_KEY',
         'MPESA_CONSUMER_KEY',
@@ -189,23 +192,30 @@ function cred_save($name, $value, $isSecret = true)
 /** Everything the SMS gateway needs, and whether it has it. */
 function sms_readiness()
 {
-    $driver = cred('SMS_DRIVER', 'log');
-    $url    = cred('SHANFIX_SMS_URL', '');
-    $key    = cred('SHANFIX_SMS_KEY', '');
+    $driver   = cred('SMS_DRIVER', 'log');
+    $url      = cred('SHANFIX_SMS_URL', '');
+    $key      = cred('SHANFIX_SMS_KEY', '');
+    $clientId = shanfix_client_id();
 
+    // Shanfix authenticates on a Client ID *and* an API key. Treating the key
+    // alone as "configured" is what let a half-filled setup look ready and
+    // then fail with a bare 401 on every send.
     $missing = array();
     if ($driver === 'shanfix') {
-        if ($url === '') { $missing[] = 'endpoint URL'; }
-        if ($key === '') { $missing[] = 'API key'; }
+        if ($url === '')      { $missing[] = 'endpoint URL'; }
+        if ($clientId === '') { $missing[] = 'Client ID'; }
+        if ($key === '')      { $missing[] = 'API key'; }
     }
 
     return array(
-        'driver'   => $driver,
-        'live'     => $driver === 'shanfix' && empty($missing),
-        'missing'  => $missing,
-        'url'      => $url,
-        'sender'   => setting('sms_sender_id', cred('SHANFIX_SMS_SENDER', 'VEXIL')),
-        'outbound' => http_available(),
+        'driver'    => $driver,
+        'live'      => $driver === 'shanfix' && empty($missing),
+        'missing'   => $missing,
+        'url'       => $url,
+        'endpoint'  => shanfix_endpoint(),
+        'client_id' => $clientId,
+        'sender'    => setting('sms_sender_id', cred('SHANFIX_SMS_SENDER', 'VEXIL')),
+        'outbound'  => http_available(),
     );
 }
 

@@ -134,7 +134,10 @@ remove it from history — regenerate the Daraja keys and the SMS key instead.
 | `MAIL_FROM`, `MAIL_FROM_NAME`, `MAIL_REPLY_TO` | Sender identity |
 | `SMTP_*` | Used only when `MAIL_TRANSPORT` is `smtp`. A self-contained SMTP client with STARTTLS is built in — no Composer needed |
 | `SMS_DRIVER` | `shanfix` to send, `log` to record only |
-| `SHANFIX_SMS_URL`, `_KEY`, `_SENDER` | Shanfix SMS endpoint, API key and sender ID |
+| `SHANFIX_SMS_URL` | Shanfix host, or the full `/api/v1/sendsms` address |
+| `SHANFIX_SMS_CLIENT_ID` | Client ID from the portal's API page — **required** |
+| `SHANFIX_SMS_KEY` | The API key for that Client ID — **required** |
+| `SHANFIX_SMS_SENDER` | An approved sender ID |
 | `MPESA_ENV` | `production` or `sandbox` |
 | `MPESA_CONSUMER_KEY`, `_SECRET` | From your Daraja app |
 | `MPESA_SHORTCODE`, `MPESA_PASSKEY` | Your paybill/till and its Lipa na M-Pesa passkey |
@@ -215,15 +218,62 @@ one sends a real (chargeable) message.
 
 ## 7. SMS notifications (Shanfix SMS)
 
-Vexil sends a short SMS alongside the email at every moment that matters. Configure it in
-`includes/config.php`:
+Vexil sends a short SMS alongside the email at every moment that matters.
 
-```php
-define('SMS_DRIVER',       'shanfix');   // 'log' records without sending
-define('SHANFIX_SMS_URL',  'https://.../api/send');
-define('SHANFIX_SMS_KEY',  'your-api-key');
-define('SHANFIX_SMS_SENDER','VEXIL');    // your approved sender ID
+**Shanfix authenticates on two credentials, a Client ID and an API key.** Both are on the
+**API** page of your Shanfix Bulk SMS portal. A request carrying only one of them is refused
+with `401 Unauthorized: Missing Client ID or API Key`, so neither is optional.
+
+Set them in **Admin → Integrations** (no file editing, stored encrypted), or in `.env`:
+
+```ini
+SMS_DRIVER="shanfix"                 # 'log' records without sending
+SHANFIX_SMS_URL="https://your-shanfix-host"
+SHANFIX_SMS_CLIENT_ID="..."          # from the portal's API page
+SHANFIX_SMS_KEY="..."                # the key that goes with that Client ID
+SHANFIX_SMS_SENDER="VEXIL"           # an *approved* sender ID
 ```
+
+### The wire format
+
+```
+POST <host>/api/v1/sendsms
+X-Client-Id: <client id>
+X-Api-Key:   <api key>
+{"to": "2547XXXXXXXX", "message": "...", "sender_id": "VEXIL"}
+
+200  {"success":true,"message_id":123,"units_charged":1,"remaining_units":"498.00"}
+4xx  {"success":false,"error":"Unauthorized: Invalid credentials"}
+```
+
+The credentials go in both the headers and the body: the headers are what the gateway reads
+first, the body is its documented fallback and survives a proxy that strips unknown headers.
+`SHANFIX_SMS_URL` may be just the host — `/api/v1/sendsms` is appended when the URL carries
+no path of its own. A URL that already has a path is sent exactly as given.
+
+`sender_id` is omitted when none is configured, in which case Shanfix uses your account
+default. An **unapproved** sender ID is refused with `400`, not 401 — a useful distinction
+when diagnosing.
+
+### When a send fails
+
+The error recorded against the message is the gateway's own wording plus what that status
+means on this API, not a bare status code:
+
+| Status | What it means |
+|---|---|
+| `400` | The message was rejected — usually an unapproved sender ID or an invalid number |
+| `401` | Client ID and API key are missing, or are not a matching pair |
+| `403` | Credentials are valid but the account is suspended — check its balance |
+| `404` | Wrong endpoint; the send address is `/api/v1/sendsms` |
+| `429` | Over 60 single sends in a minute. This one was not sent |
+| `503` | Shanfix reports the service unavailable; nothing is wrong at your end |
+
+A send with one credential missing is refused **before** the request is made, and says which
+one — because the gateway answers that case with the same 401 as a wrong key, which sends
+people off regenerating credentials that were never the problem.
+
+**Admin → SMS** has a test-send box that reports exactly what came back.
 
 ### The full lifecycle
 
@@ -304,10 +354,9 @@ Numbers are normalised to `2547XXXXXXXX` by `msisdn()` in [includes/sms.php](inc
 so `0712345678`, `+254712345678` and `712345678` all work. Messages are kept under 160
 characters wherever possible, because each extra part is billed separately.
 
-**Swapping gateway:** the only transport-specific code is `sms_driver_shanfix()`. It posts
-JSON (`api_key`, `sender_id`, `phone`, `message`) with the key in both `Authorization: Bearer`
-and `X-API-Key`, and accepts any 2xx that does not look like a failure. Adjust that one
-function to match whatever Shanfix actually expects.
+**Swapping gateway:** the only transport-specific code is `sms_driver_shanfix()`, with
+`shanfix_endpoint()` and `shanfix_client_id()` beside it. Point those at another provider and
+nothing else changes — the fifteen message templates and every call site are transport-agnostic.
 
 ---
 

@@ -78,10 +78,13 @@ define('SMTP_SECURE', env('SMTP_SECURE', 'tls'));   // 'tls', 'ssl' or 'none'
 define('SMS_ENABLED', env('SMS_ENABLED', true));
 define('SMS_DRIVER',  env('SMS_DRIVER', 'log'));           // 'shanfix' once the URL below is set
 
-define('SHANFIX_SMS_URL',      env('SHANFIX_SMS_URL', ''));     // e.g. https://sms.example.co.ke/api/v1/send
-define('SHANFIX_SMS_KEY',      env('SHANFIX_SMS_KEY', ''));     // SECRET - your Shanfix SMS API key
-define('SHANFIX_SMS_SENDER',   env('SHANFIX_SMS_SENDER', 'VEXIL')); // approved alphanumeric sender id
-define('SHANFIX_SMS_USERNAME', env('SHANFIX_SMS_USERNAME', '')); // only if your Shanfix install expects one
+// Shanfix authenticates on BOTH a Client ID and an API key. A request missing
+// either one is refused with 401, so neither is optional.
+define('SHANFIX_SMS_URL',       env('SHANFIX_SMS_URL', ''));      // https://your-shanfix-host/api/v1/sendsms
+define('SHANFIX_SMS_CLIENT_ID', env('SHANFIX_SMS_CLIENT_ID', env('SHANFIX_SMS_USERNAME', '')));
+define('SHANFIX_SMS_KEY',       env('SHANFIX_SMS_KEY', ''));      // SECRET - the key for that Client ID
+define('SHANFIX_SMS_SENDER',    env('SHANFIX_SMS_SENDER', 'VEXIL')); // approved alphanumeric sender id
+define('SHANFIX_SMS_USERNAME',  env('SHANFIX_SMS_USERNAME', '')); // legacy name for the Client ID
 
 // ---------------------------------------------------------------------------
 // 5. M-PESA  (Safaricom Daraja - STK Push / Lipa na M-Pesa Online)

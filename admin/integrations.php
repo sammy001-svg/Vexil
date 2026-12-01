@@ -16,7 +16,7 @@ if (is_post()) {
             if (!cred_locked('SMS_DRIVER'))        { cred_save('SMS_DRIVER', $driver, false); }
             if (!cred_locked('SHANFIX_SMS_URL'))   { cred_save('SHANFIX_SMS_URL', input('sms_url'), false); }
             if (!cred_locked('SHANFIX_SMS_KEY'))   { cred_save('SHANFIX_SMS_KEY', input('sms_key'), true); }
-            if (!cred_locked('SHANFIX_SMS_USERNAME')) { cred_save('SHANFIX_SMS_USERNAME', input('sms_username'), false); }
+            if (!cred_locked('SHANFIX_SMS_CLIENT_ID')) { cred_save('SHANFIX_SMS_CLIENT_ID', input('sms_client_id'), false); }
 
             $sender = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', input('sms_sender')));
             if ($sender !== '') {
@@ -162,9 +162,33 @@ function src_note($const)
           <label class="label" for="sms_url">Endpoint URL <?= src_note('SHANFIX_SMS_URL') ?></label>
           <input class="input" type="url" id="sms_url" name="sms_url"
                  value="<?= e(cred('SHANFIX_SMS_URL', '')) ?>"
-                 placeholder="https://sms.example.co.ke/api/v1/send"
+                 placeholder="https://your-shanfix-host/api/v1/sendsms"
                  <?= cred_locked('SHANFIX_SMS_URL') || !$admin ? 'disabled' : '' ?>>
-          <span class="hint">The full URL Shanfix SMS expects a POST at.</span>
+          <span class="hint">
+            The send address is <code>/api/v1/sendsms</code>. Paste just the host and
+            that path is added for you.
+            <?php if ($sms['endpoint'] !== '' && $sms['endpoint'] !== cred('SHANFIX_SMS_URL', '')): ?>
+              <br>Posting to <code><?= e($sms['endpoint']) ?></code>.
+            <?php endif; ?>
+          </span>
+        </div>
+
+        <div class="callout mb-2" style="font-size:.88rem">
+          Shanfix authenticates on <strong>two</strong> credentials, a Client ID and an API key.
+          Both are on the <strong>API</strong> page of your Shanfix Bulk SMS portal, and a
+          request missing either one is refused with <code>401</code>.
+        </div>
+
+        <div class="field">
+          <label class="label" for="sms_client_id">Client ID <?= src_note('SHANFIX_SMS_CLIENT_ID') ?></label>
+          <input class="input" type="text" id="sms_client_id" name="sms_client_id"
+                 value="<?= e(shanfix_client_id()) ?>"
+                 placeholder="from the API page of your Shanfix portal"
+                 <?= cred_locked('SHANFIX_SMS_CLIENT_ID') || !$admin ? 'disabled' : '' ?>>
+          <span class="hint">
+            Sent as the <code>X-Client-Id</code> header. Not a secret, so it is shown here in
+            full to check against the portal.
+          </span>
         </div>
 
         <div class="field">
@@ -172,27 +196,23 @@ function src_note($const)
           <input class="input" type="text" id="sms_key" name="sms_key" autocomplete="off"
                  placeholder="<?= cred('SHANFIX_SMS_KEY', '') !== ''
                                   ? 'Saved: ' . strip_tags(mask_secret(cred('SHANFIX_SMS_KEY'))) . ' - type to replace'
-                                  : 'Paste your API key' ?>"
+                                  : 'Paste the API key that goes with that Client ID' ?>"
                  <?= cred_locked('SHANFIX_SMS_KEY') || !$admin ? 'disabled' : '' ?>>
           <span class="hint">
-            Stored encrypted. Leave blank to keep the current key.
-            Sent as <code>api_key</code> in the body and as a Bearer token.
+            Stored encrypted and sent as the <code>X-Api-Key</code> header.
+            Leave blank to keep the current key.
           </span>
-        </div>
-
-        <div class="field">
-          <label class="label" for="sms_username">Client ID or username <?= src_note('SHANFIX_SMS_USERNAME') ?></label>
-          <input class="input" type="text" id="sms_username" name="sms_username"
-                 value="<?= e(cred('SHANFIX_SMS_USERNAME', '')) ?>"
-                 placeholder="only if your Shanfix install requires one"
-                 <?= cred_locked('SHANFIX_SMS_USERNAME') || !$admin ? 'disabled' : '' ?>>
         </div>
 
         <div class="field">
           <label class="label" for="sms_sender">Sender ID</label>
           <input class="input" type="text" id="sms_sender" name="sms_sender" maxlength="11"
                  value="<?= e($sms['sender']) ?>"<?= !$admin ? ' disabled' : '' ?>>
-          <span class="hint">Up to 11 letters or digits, and it must be approved by your provider.</span>
+          <span class="hint">
+            Up to 11 letters or digits, and it must be <strong>approved</strong> on your Shanfix
+            account. An unapproved sender ID is refused with <code>400</code>, not 401.
+            Leave it blank to use whichever sender Shanfix has as your account default.
+          </span>
         </div>
 
         <label class="check">
