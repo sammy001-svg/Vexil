@@ -308,7 +308,7 @@ means on this API, not a bare status code:
 | `400` | The message was rejected — usually an unapproved sender ID or an invalid number |
 | `401` | Client ID and API key are missing, or are not a matching pair |
 | `403` | Credentials are valid but the account is suspended — check its balance |
-| `404` | Wrong endpoint; the send address is `/api/v1/sendsms` |
+| `404` | Nothing at that address — press **Find the right address** (below) |
 | `429` | Over 60 single sends in a minute. This one was not sent |
 | `503` | Shanfix reports the service unavailable; nothing is wrong at your end |
 
@@ -326,6 +326,15 @@ people off regenerating credentials that were never the problem.
 - **Send without a sender ID** omits `sender_id` for that one message, so Shanfix uses your
   account default. It proves the credentials and the route work while your own sender ID is
   still being approved.
+- **Find the right address** (on Admin → Integrations) answers a `404`. It probes the free
+  balance endpoint at each address your URL could mean — the host root, every ancestor of the
+  path you entered, and a few common sub-paths such as `/sms` and `/bulksms` — and saves the
+  first that answers. Up to six addresses, nothing sent, nothing charged. If one of them
+  answers `401` it says so instead: the address is right and the credentials are the problem,
+  which is a different fix.
+
+Every failed send names the address it asked for, so a `404` says what Vexil actually
+requested rather than leaving you to guess.
 
 ### An unapproved sender ID does not lose messages
 

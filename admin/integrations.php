@@ -151,6 +151,19 @@ if (is_post()) {
             $res = mpesa_test_credentials();
             flash($res['ok'] ? 'success' : 'error', e($res['message']));
 
+        } elseif ($action === 'find_sms_endpoint') {
+            $res = shanfix_discover_endpoint();
+
+            // Save it when we found a working one, so the fix is one press
+            // rather than copy-typing a URL back into the box.
+            if (!empty($res['ok']) && !cred_locked('SHANFIX_SMS_URL')) {
+                cred_save('SHANFIX_SMS_URL', $res['send_url'], false);
+                audit('integrations.sms_endpoint', null, null, array('url' => $res['send_url']));
+                flash('success', e($res['message']) . ' Saved.');
+            } else {
+                flash(!empty($res['ok']) ? 'success' : 'error', e($res['message']));
+            }
+
         } elseif ($action === 'test_sms') {
             $res = sms_test_credentials(input('test_number'));
             flash($res['ok'] ? 'success' : 'error', e($res['message']));
@@ -334,6 +347,20 @@ function src_note($const)
       </form>
 
       <hr>
+
+      <form method="post" style="margin-bottom:1.1rem">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="find_sms_endpoint">
+        <button class="btn btn--outline btn--block" type="submit" data-busy="Looking..."
+                <?= $admin ? '' : 'disabled' ?>>
+          Find the right address
+        </button>
+        <p class="hint mt-1">
+          Sends nothing and costs nothing. Tries the account-balance endpoint at each address
+          your URL could mean, and saves the one that answers. Use this if a send came back
+          <code>404</code>. It checks up to six addresses, so give it a few seconds.
+        </p>
+      </form>
 
       <form method="post" data-guard>
         <?= csrf_field() ?>

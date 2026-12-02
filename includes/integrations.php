@@ -554,6 +554,155 @@ function sms_account_check()
     return array('ok' => true, 'message' => $msg, 'name' => $name, 'units' => $units);
 }
 
+/**
+ * Candidate API bases to try, derived from whatever the operator entered.
+ *
+ * A 404 means the platform is not at the address we asked for. The two ways
+ * that happens are a host with the platform under a path (a shared host
+ * serving it from /sms or /bulksms) and a URL already carrying a path that is
+ * not the API. Both are recoverable by trying the ancestors of the path given
+ * plus the host root, which is a handful of requests, not a scan.
+ *
+ * @return array of base URLs, no trailing slash, most likely first
+ */
+function shanfix_candidate_bases()
+{
+    $configured = trim((string) cred('SHANFIX_SMS_URL', ''));
+    if ($configured === '') {
+        return array();
+    }
+
+    $bits = parse_url($configured);
+    if (empty($bits['host'])) {
+        return array();
+    }
+
+    $root = (isset($bits['scheme']) ? $bits['scheme'] : 'https') . '://' . $bits['host']
+          . (isset($bits['port']) ? ':' . $bits['port'] : '');
+
+    $bases = array();
+
+    // Each ancestor of the configured path, deepest first: /a/b/api/v1/sendsms
+    // yields /a/b, then /a, before falling back to the host root.
+    $path = isset($bits['path']) ? trim($bits['path'], '/') : '';
+    if ($path !== '') {
+        $parts = explode('/', $path);
+
+        // A final segment with a dot in it is a file, not a directory, so it
+        // is never a base. Dropped first, before the api/v1 suffix, because
+        // "/clients/sms/send.php" must not yield "send.php/api/v1/...".
+        if ($parts && strpos(end($parts), '.') !== false) {
+            array_pop($parts);
+        }
+
+        // Drop a trailing api/v1/<endpoint> if the operator pasted a full one.
+        while ($parts && in_array(strtolower(end($parts)),
+                array('sendsms', 'bulksend', 'balance', 'v1', 'api'), true)) {
+            array_pop($parts);
+        }
+        while ($parts) {
+            $bases[] = $root . '/' . implode('/', $parts);
+            array_pop($parts);
+        }
+    }
+
+    $bases[] = $root;
+
+    // Common sub-paths, in case the platform lives beside the main site.
+    foreach (array('sms', 'bulksms', 'bulk-sms', 'portal') as $guess) {
+        $bases[] = $root . '/' . $guess;
+    }
+
+    return array_values(array_unique($bases));
+}
+
+/**
+ * Try each candidate base until one answers the balance endpoint with our
+ * credentials. Reads nothing, sends nothing, costs nothing.
+ *
+ * @return array ok, message, and on success base and send_url
+ */
+function shanfix_discover_endpoint()
+{
+    $clientId = shanfix_client_id();
+    $key      = trim((string) cred('SHANFIX_SMS_KEY', ''));
+
+    if ($clientId === '' || $key === '') {
+        return array('ok' => false, 'message' =>
+            'Enter the Client ID and the API key first - without them every address answers '
+          . '401 and nothing can be told apart.');
+    }
+    if (!http_available()) {
+        return array('ok' => false, 'message' =>
+            'This server cannot make outbound HTTPS requests, so it cannot reach the gateway.');
+    }
+
+    // Capped, and with a short timeout each: a slow or unresponsive host must
+    // not leave the operator staring at a loading page for a minute and a half.
+    $bases = array_slice(shanfix_candidate_bases(), 0, 6);
+    if (!$bases) {
+        return array('ok' => false, 'message' =>
+            'Enter the address of your Shanfix Bulk SMS platform first, even if it is only the '
+          . 'host. Vexil works the rest out from there.');
+    }
+
+    $headers = array(
+        'Content-Type: application/json',
+        'Accept: application/json',
+        'X-Client-Id: ' . $clientId,
+        'X-Api-Key: ' . $key,
+    );
+    $payload = array('client_id' => $clientId, 'api_key' => $key);
+    $tried   = array();
+
+    foreach ($bases as $base) {
+        $probe = $base . '/api/v1/balance';
+        $body  = http_post_json($probe, $payload, $headers, 6, $code, $err);
+
+        if ($body === false) {
+            $tried[] = $base . ' (unreachable)';
+            continue;
+        }
+
+        $json = is_string($body) ? json_decode($body, true) : null;
+
+        if ($code >= 200 && $code < 300 && is_array($json) && !empty($json['success'])) {
+            return array(
+                'ok'       => true,
+                'base'     => $base,
+                'send_url' => $base . '/api/v1/sendsms',
+                'name'     => isset($json['client_name']) ? (string) $json['client_name'] : '',
+                'message'  => 'Found it: ' . $base . '/api/v1/sendsms'
+                            . (isset($json['client_name']) ? ' - the account is '
+                               . $json['client_name'] . '.' : '.'),
+            );
+        }
+
+        // A 401 or 403 means we reached the API and it knows what we are; the
+        // address is right and the credentials are the problem. Worth saying,
+        // because it is a different fix entirely.
+        if (in_array((int) $code, array(401, 403), true)) {
+            return array(
+                'ok'       => false,
+                'base'     => $base,
+                'send_url' => $base . '/api/v1/sendsms',
+                'message'  => 'The address is right - ' . $base . '/api/v1/sendsms answered, '
+                            . 'but refused the credentials: '
+                            . (is_array($json) ? sms_error_text($json) : 'HTTP ' . (int) $code)
+                            . '. Check the Client ID and API key against the API page of your portal.',
+            );
+        }
+
+        $tried[] = $base . ' (HTTP ' . (int) $code . ')';
+    }
+
+    return array('ok' => false, 'message' =>
+        'No Shanfix API answered at any address derived from what you entered. Tried: '
+      . implode(', ', array_slice($tried, 0, 6))
+      . '. Open your Shanfix Bulk SMS portal and copy the address from its API page - it is the '
+      . 'host you sign in to, which may not be your main website.');
+}
+
 function sms_test_credentials($toNumber)
 {
     $r = sms_readiness();

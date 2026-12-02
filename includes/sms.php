@@ -279,7 +279,7 @@ function sms_driver_shanfix($number, $message, &$providerId, &$error, &$response
     // account's default sender and the operator is told, on every admin page,
     // until they fix it.
     if ($sender !== '' && sms_sender_was_rejected($httpCode, $body)) {
-        $firstError = sms_http_error_text($httpCode, $body);
+        $firstError = sms_http_error_text($httpCode, $body, $url);
         sms_note_sender_rejected($sender, $firstError);
 
         unset($payload['sender_id']);
@@ -303,7 +303,7 @@ function sms_driver_shanfix($number, $message, &$providerId, &$error, &$response
     if ($httpCode < 200 || $httpCode >= 300) {
         // Show what the gateway actually said. "HTTP 401" on its own tells an
         // operator nothing about which of the two credentials is at fault.
-        $error = sms_http_error_text($httpCode, $body);
+        $error = sms_http_error_text($httpCode, $body, $url);
         return false;
     }
 
@@ -430,7 +430,7 @@ function sms_shanfix_accepted($body, &$providerId, &$error)
  * Turn a non-2xx reply into something an operator can act on: the gateway's
  * own words, plus what that status usually means on this API.
  */
-function sms_http_error_text($httpCode, $body)
+function sms_http_error_text($httpCode, $body, $url = '')
 {
     $said = '';
     $json = is_string($body) ? json_decode($body, true) : null;
@@ -448,8 +448,10 @@ function sms_http_error_text($httpCode, $body)
              . 'must match a pair on the API page of your Shanfix Bulk SMS portal.',
         403 => 'The credentials are valid but the account is suspended. Check its balance '
              . 'and standing in the Shanfix portal.',
-        404 => 'That endpoint does not exist. The send address is '
-             . '<your-shanfix-host>/api/v1/sendsms.',
+        404 => 'There is nothing at that address. Either the host is not where your Shanfix '
+             . 'Bulk SMS platform lives, or the platform sits under a path and the URL needs '
+             . 'that prefix. Press "Find the right address" in Admin > Integrations and Vexil '
+             . 'will work it out.',
         429 => 'Too many requests in one minute (the limit is 60 single sends). This one was '
              . 'not sent; it will need sending again.',
         503 => 'Shanfix reports the SMS service is unavailable. Nothing is wrong at this end.',
@@ -459,10 +461,15 @@ function sms_http_error_text($httpCode, $body)
     if ($said !== '') {
         $out .= ': ' . $said;
     }
+    // Name the address that failed. Without it an operator cannot tell what
+    // Vexil actually asked for, which is the only thing a 404 is about.
+    if ($url !== '') {
+        $out .= ' (asked: ' . $url . ')';
+    }
     if (isset($hints[(int) $httpCode])) {
         $out .= ' - ' . $hints[(int) $httpCode];
     }
-    return substr($out, 0, 480);
+    return substr($out, 0, 600);
 }
 
 /** Best-effort error string out of a gateway response. */
