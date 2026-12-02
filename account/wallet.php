@@ -8,77 +8,110 @@ $pageTitle = 'Wallet and Payouts';
 $bal    = balances($me['id']);
 $cat    = $me['category_id'] ? category_find($me['category_id']) : null;
 $minOut = (int) setting('min_payout_cents', 5000);
-$errors = array();
 
-$bank = bank_details($me);
+$errors       = array();   // the withdrawal form
+$detailErrors = array();   // the payout-details form
+$form         = array();   // what was submitted, to put back
 
-$form = array(
-    'amount'       => '',
-    'method'       => bank_details_complete($me) ? 'bank' : 'mpesa',
-    'destination'  => '',
-    'account_name' => $bank ? $bank['account_name'] : $me['full_name'],
-    'bank_name'    => $bank ? $bank['bank_name']    : '',
-    'branch'       => $bank ? $bank['branch']       : '',
-    'account'      => $bank ? $bank['account']      : '',
-    'swift'        => $bank ? $bank['swift']        : '',
-);
+/**
+ * Save whichever payout details were filled in. A bank form left entirely
+ * blank, or an empty PayPal box, leaves what is on file alone.
+ */
+$saveDetails = function (array $in, array &$errs) use ($me) {
+    $bankTouched = trim(implode('', array(
+        isset($in['bank_name']) ? $in['bank_name'] : '',
+        isset($in['account']) ? $in['account'] : '',
+        isset($in['branch']) ? $in['branch'] : '',
+        isset($in['swift']) ? $in['swift'] : '',
+    ))) !== '';
 
+    if ($bankTouched) {
+        $bankErrs = array();
+        if (!bank_details_save($me['id'], array(
+                'account_name' => isset($in['account_name']) ? $in['account_name'] : '',
+                'bank_name'    => isset($in['bank_name']) ? $in['bank_name'] : '',
+                'branch'       => isset($in['branch']) ? $in['branch'] : '',
+                'account'      => isset($in['account']) ? $in['account'] : '',
+                'swift'        => isset($in['swift']) ? $in['swift'] : '',
+            ), $bankErrs)) {
+            $errs += $bankErrs;
+        }
+    }
+
+    $ppErr = null;
+    if (isset($in['paypal_email']) && !paypal_save($me['id'], $in['paypal_email'], $ppErr)) {
+        $errs['paypal_email'] = $ppErr;
+    }
+};
+
+// --- request a withdrawal ----------------------------------------------------
 if (is_post() && input('action') === 'payout') {
     csrf_verify();
 
-    foreach (array_keys($form) as $k) {
+    foreach (array('amount', 'method', 'account_name', 'bank_name', 'account', 'paypal_email') as $k) {
         $form[$k] = input($k);
     }
+    $method = $form['method'];
+    $cents  = (int) round(((float) str_replace(array(',', ' '), '', $form['amount'])) * 100);
 
-    $cents = (int) round(((float) str_replace(array(',', ' '), '', $form['amount'])) * 100);
-
-    if (!in_array($form['method'], array('mpesa', 'bank', 'wire'), true)) {
-        $errors['method'] = 'Choose a payment method.';
+    if (!isset(payout_methods()[$method])) {
+        $errors['method'] = 'Choose bank transfer or PayPal.';
     }
     if ($cents <= 0) {
         $errors['amount'] = 'Enter the amount you want to withdraw.';
     }
 
-    $destination = '';
-
-    if ($form['method'] === 'mpesa') {
-        if (msisdn($form['destination']) === null) {
-            $errors['destination'] = 'Enter the M-Pesa number to pay, for example 0712 345 678.';
-        } else {
-            $destination = msisdn_display(msisdn($form['destination']));
-        }
-
-    } else {
-        // Bank and wire both need real account details. They are saved on the
-        // donor so this is typed once, and the account number is encrypted.
-        $bankErrors = array();
-        if (bank_details_save($me['id'], array(
-                'account_name' => $form['account_name'],
-                'bank_name'    => $form['bank_name'],
-                'branch'       => $form['branch'],
-                'account'      => $form['account'],
-                'swift'        => $form['swift'],
-            ), $bankErrors)) {
-            $me          = current_user(true);
-            $destination = bank_destination($me);
-        } else {
-            $errors += $bankErrors;
-        }
+    // Details typed into the form are for a method with nothing on file yet.
+    // Only the chosen method's fields are sent - the others are disabled.
+    if (!$errors) {
+        $in = $method === 'bank'
+            ? array('account_name' => $form['account_name'], 'bank_name' => $form['bank_name'],
+                    'account' => $form['account'])
+            : array('paypal_email' => $form['paypal_email']);
+        $saveDetails($in, $errors);
+        $me = current_user(true);
     }
 
-    if (!$errors && $destination !== '') {
+    $payee = $errors ? null : payout_payee($me, $method);
+    if (!$errors && $payee === null) {
+        $errors[$method === 'bank' ? 'account' : 'paypal_email'] = $method === 'bank'
+            ? 'Add the bank account to pay.'
+            : 'Add the PayPal email to pay.';
+    }
+
+    if (!$errors) {
         try {
-            payout_request($me['id'], $cents, $form['method'], $destination);
+            payout_request($me['id'], $cents, $method, $payee[0], $payee[1]);
             flash('success', '<strong>Withdrawal requested.</strong> ' . e(money($cents))
-                . ' will be sent to ' . e($destination)
-                . '. Payments are normally processed within three business days, and you will '
-                . 'receive a receipt by email.');
+                . ' to ' . e(payout_method_label($method)) . '. It is normally sent within three '
+                . 'business days, and you will get a receipt by email.');
             redirect('account/wallet.php');
         } catch (Exception $ex) {
             $errors['amount'] = $ex->getMessage();
         }
     }
 }
+
+// --- manage saved payout details --------------------------------------------
+if (is_post() && input('action') === 'payout_details') {
+    csrf_verify();
+    $saveDetails(array(
+        'account_name' => input('account_name'),
+        'bank_name'    => input('bank_name'),
+        'branch'       => input('branch'),
+        'account'      => input('account'),
+        'swift'        => input('swift'),
+        'paypal_email' => input('paypal_email'),
+    ), $detailErrors);
+
+    if (!$detailErrors) {
+        flash('success', 'Payout details saved.');
+        redirect('account/wallet.php#payout-details');
+    }
+    $me = current_user(true);
+}
+
+$bank = bank_details($me);
 
 $page = max(1, (int) query('page', 1));
 $total = (int) scalar('SELECT COUNT(*) FROM transactions WHERE user_id = ?', array($me['id']), 0);
@@ -185,126 +218,88 @@ require_once __DIR__ . '/../includes/header.php';
 
           <!-- ------------------------------------------- payout request -- -->
           <div>
-            <div class="panel mb-2">
-              <div class="panel__head"><h2>Request a withdrawal</h2></div>
+            <div class="panel mb-2" id="withdraw-panel">
+              <div class="panel__head"><h2>Withdraw</h2></div>
               <div class="panel__body">
-                <?php if ($bal['available'] < $minOut): ?>
-                  <div class="callout callout--warn">
-                    You need at least <?= e(money($minOut)) ?> available to request a withdrawal.
-                    You currently have <?= e(money($bal['available'])) ?>.
-                  </div>
-                <?php else: ?>
-                  <form method="post" data-guard novalidate>
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="action" value="payout">
+                <?php
+                $wf = array('prefix' => 'wp-', 'user' => $me, 'errors' => $errors, 'values' => $form);
+                require __DIR__ . '/../includes/withdraw-form.php';
+                ?>
+              </div>
+            </div>
 
+            <?php
+            $pdBank = bank_details($me);
+            $pdPP   = paypal_email($me);
+            $pdErr  = function ($k) use ($detailErrors) {
+                return isset($detailErrors[$k]) ? '<span class="error-text">' . e($detailErrors[$k]) . '</span>' : '';
+            };
+            ?>
+            <div class="panel mb-2" id="payout-details">
+              <div class="panel__head"><h2>Payout details</h2></div>
+              <div class="panel__body">
+                <form class="pdform" method="post" data-guard novalidate>
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="action" value="payout_details">
+
+                  <fieldset class="pdform__set">
+                    <legend><?= icon('bank', 15) ?> Bank account</legend>
                     <div class="field">
-                      <label class="label" for="amount">Amount to withdraw</label>
-                      <div class="input-group input-group--prefix">
-                        <span class="input-group__addon"><?= e(CURRENCY) ?></span>
-                        <input class="input<?= isset($errors['amount']) ? ' is-invalid' : '' ?>" type="text"
-                               id="amount" name="amount" inputmode="decimal"
-                               value="<?= e($form['amount'] !== '' ? $form['amount'] : number_format($bal['available'] / 100, 2, '.', '')) ?>">
-                      </div>
-                      <?php if (isset($errors['amount'])): ?>
-                        <span class="error-text"><?= e($errors['amount']) ?></span>
-                      <?php else: ?>
-                        <span class="hint">Available <?= e(money($bal['available'])) ?>.
-                          Minimum <?= e(money($minOut)) ?>.</span>
-                      <?php endif; ?>
+                      <label class="label" for="pd-account_name">Account name</label>
+                      <input class="input<?= isset($detailErrors['account_name']) ? ' is-invalid' : '' ?>" type="text"
+                             id="pd-account_name" name="account_name" autocomplete="name"
+                             value="<?= e($pdBank ? $pdBank['account_name'] : $me['full_name']) ?>">
+                      <?= $pdErr('account_name') ?>
                     </div>
+                    <div class="pdform__two">
+                      <div class="field">
+                        <label class="label" for="pd-bank_name">Bank</label>
+                        <input class="input<?= isset($detailErrors['bank_name']) ? ' is-invalid' : '' ?>" type="text"
+                               id="pd-bank_name" name="bank_name" placeholder="e.g. Equity Bank"
+                               value="<?= e($pdBank ? $pdBank['bank_name'] : '') ?>">
+                        <?= $pdErr('bank_name') ?>
+                      </div>
+                      <div class="field">
+                        <label class="label" for="pd-branch">Branch <span class="muted">(optional)</span></label>
+                        <input class="input" type="text" id="pd-branch" name="branch"
+                               value="<?= e($pdBank ? $pdBank['branch'] : '') ?>">
+                      </div>
+                    </div>
+                    <div class="pdform__two">
+                      <div class="field">
+                        <label class="label" for="pd-account">Account number</label>
+                        <?php /* Never sent back in full: an empty box keeps the number on file. */ ?>
+                        <input class="input<?= isset($detailErrors['account']) ? ' is-invalid' : '' ?>" type="text"
+                               id="pd-account" name="account" inputmode="numeric" autocomplete="off"
+                               placeholder="<?= $pdBank && $pdBank['account'] !== ''
+                                   ? e('On file: ' . str_repeat(chr(0xE2) . chr(0x80) . chr(0xA2), 4) . substr($pdBank['account'], -4))
+                                   : '' ?>">
+                        <?= $pdErr('account') ?>
+                      </div>
+                      <div class="field">
+                        <label class="label" for="pd-swift">SWIFT <span class="muted">(optional)</span></label>
+                        <input class="input<?= isset($detailErrors['swift']) ? ' is-invalid' : '' ?>" type="text"
+                               id="pd-swift" name="swift" maxlength="11"
+                               value="<?= e($pdBank ? $pdBank['swift'] : '') ?>">
+                        <?= $pdErr('swift') ?>
+                      </div>
+                    </div>
+                  </fieldset>
 
+                  <fieldset class="pdform__set">
+                    <legend><?= icon('at', 15) ?> PayPal</legend>
                     <div class="field">
-                      <label class="label" for="method">Payment method</label>
-                      <select class="select" id="method" name="method" data-withdraw-method>
-                        <option value="bank"<?= $form['method'] === 'bank' ? ' selected' : '' ?>>Bank transfer (direct debit)</option>
-                        <option value="mpesa"<?= $form['method'] === 'mpesa' ? ' selected' : '' ?>>M-Pesa</option>
-                        <option value="wire"<?= $form['method'] === 'wire' ? ' selected' : '' ?>>International wire</option>
-                      </select>
+                      <label class="label" for="pd-paypal_email">PayPal email</label>
+                      <input class="input<?= isset($detailErrors['paypal_email']) ? ' is-invalid' : '' ?>" type="email"
+                             id="pd-paypal_email" name="paypal_email" autocomplete="email"
+                             value="<?= e($pdPP) ?>" placeholder="name@example.com">
+                      <?= $pdErr('paypal_email') ?>
                     </div>
+                  </fieldset>
 
-                    <!-- Mirrors the dialog, because this is the page the
-                         dialog posts to and the page it falls back to. A
-                         validation failure lands here, so the fields that
-                         failed have to exist here too. -->
-                    <div data-withdraw-pane="mpesa"<?= $form['method'] === 'mpesa' ? '' : ' hidden' ?>>
-                      <div class="field">
-                        <label class="label" for="destination">M-Pesa number</label>
-                        <input class="input<?= isset($errors['destination']) ? ' is-invalid' : '' ?>" type="tel"
-                               id="destination" name="destination" value="<?= e($form['destination']) ?>"
-                               placeholder="0712 345 678">
-                        <?php if (isset($errors['destination'])): ?>
-                          <span class="error-text"><?= e($errors['destination']) ?></span>
-                        <?php endif; ?>
-                      </div>
-                    </div>
-
-                    <div data-withdraw-pane="bank"<?= $form['method'] === 'mpesa' ? ' hidden' : '' ?>>
-                      <div class="field">
-                        <label class="label" for="account_name">Account holder's name</label>
-                        <input class="input<?= isset($errors['account_name']) ? ' is-invalid' : '' ?>" type="text"
-                               id="account_name" name="account_name" value="<?= e($form['account_name']) ?>"
-                               placeholder="As the bank holds it">
-                        <?php if (isset($errors['account_name'])): ?>
-                          <span class="error-text"><?= e($errors['account_name']) ?></span>
-                        <?php else: ?>
-                          <span class="hint">A name that does not match the account is the
-                            commonest reason a transfer is sent back.</span>
-                        <?php endif; ?>
-                      </div>
-
-                      <div class="field">
-                        <label class="label" for="bank_name">Bank</label>
-                        <input class="input<?= isset($errors['bank_name']) ? ' is-invalid' : '' ?>" type="text"
-                               id="bank_name" name="bank_name" value="<?= e($form['bank_name']) ?>"
-                               placeholder="Equity Bank, KCB, Co-operative Bank...">
-                        <?php if (isset($errors['bank_name'])): ?>
-                          <span class="error-text"><?= e($errors['bank_name']) ?></span>
-                        <?php endif; ?>
-                      </div>
-
-                      <div class="grid--split" style="--split:1fr 1fr;display:grid;gap:.9rem">
-                        <div class="field">
-                          <label class="label" for="account">Account number</label>
-                          <input class="input<?= isset($errors['account']) ? ' is-invalid' : '' ?>" type="text"
-                                 id="account" name="account" autocomplete="off"
-                                 value="<?= e($form['account']) ?>" placeholder="0123456789">
-                          <?php if (isset($errors['account'])): ?>
-                            <span class="error-text"><?= e($errors['account']) ?></span>
-                          <?php endif; ?>
-                        </div>
-                        <div class="field">
-                          <label class="label" for="branch">Branch <span class="muted">(optional)</span></label>
-                          <input class="input" type="text" id="branch" name="branch"
-                                 value="<?= e($form['branch']) ?>" placeholder="Westlands">
-                        </div>
-                      </div>
-
-                      <div class="field">
-                        <label class="label" for="swift">
-                          SWIFT / BIC <span class="muted">(for an international wire)</span>
-                        </label>
-                        <input class="input<?= isset($errors['swift']) ? ' is-invalid' : '' ?>" type="text"
-                               id="swift" name="swift" maxlength="11" value="<?= e($form['swift']) ?>"
-                               placeholder="EQBLKENA">
-                        <?php if (isset($errors['swift'])): ?>
-                          <span class="error-text"><?= e($errors['swift']) ?></span>
-                        <?php endif; ?>
-                      </div>
-
-                      <p class="hint">
-                        <?= icon('lock', 13) ?>
-                        Your account number is stored encrypted and is never shown in full again.
-                      </p>
-                    </div>
-
-                    <button class="btn btn--block" type="submit" data-busy="Requesting...">
-                      Request withdrawal
-                    </button>
-                    <p class="hint mt-1">Processed within three business days. A receipt is emailed
-                       when the money leaves us.</p>
-                  </form>
-                <?php endif; ?>
+                  <button class="btn btn--block" type="submit" data-busy="Saving...">Save payout details</button>
+                  <p class="pdform__lock"><?= icon('lock', 13) ?> Your account number is stored encrypted.</p>
+                </form>
               </div>
             </div>
 
@@ -319,7 +314,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <tr>
                           <td>
                             <span class="table__primary"><code class="mono"><?= e($po['reference']) ?></code></span>
-                            <span class="table__sub"><?= e(fmt_date($po['created_at'])) ?> &middot; <?= e(strtoupper($po['method'])) ?></span>
+                            <span class="table__sub"><?= e(fmt_date($po['created_at'])) ?> &middot; <?= e(payout_method_label($po['method'])) ?></span>
                           </td>
                           <td class="num"><?= e(money($po['amount_cents'])) ?></td>
                           <td><?= badge($po['status']) ?></td>

@@ -381,14 +381,17 @@
      so an empty M-Pesa box cannot fail validation for a bank payout. Used by
      the dialog and by the same form inline on the wallet page. */
   function syncWithdrawPanes(scope) {
-    var select = scope.querySelector('[data-withdraw-method]');
-    if (!select) { return; }
-    var wantsBank = select.value !== 'mpesa';
+    // The chosen method: a checked radio, or a select's value.
+    var picked = scope.querySelector('[data-withdraw-method]:checked')
+              || scope.querySelector('select[data-withdraw-method]');
+    if (!picked) { return; }
+    var method = picked.value;
 
+    // Each pane is named after the method it belongs to. A method whose
+    // details are already on file has no pane at all.
     var panes = scope.querySelectorAll('[data-withdraw-pane]');
     for (var i = 0; i < panes.length; i++) {
-      var isBank = panes[i].getAttribute('data-withdraw-pane') === 'bank';
-      var show = isBank ? wantsBank : !wantsBank;
+      var show = panes[i].getAttribute('data-withdraw-pane') === method;
       panes[i].hidden = !show;
 
       var fields = panes[i].querySelectorAll('input, select');
@@ -401,15 +404,24 @@
   /* The same switch, for every withdrawal form on the page that is not the
      dialog - that is, the inline one on the wallet page. */
   function initWithdrawForms() {
-    var selects = document.querySelectorAll('[data-withdraw-method]');
-    for (var i = 0; i < selects.length; i++) {
-      (function (select) {
-        var scope = select.closest ? select.closest('form') : null;
+    var controls = document.querySelectorAll('[data-withdraw-method]');
+    var synced = [];
+    for (var i = 0; i < controls.length; i++) {
+      (function (control) {
+        var scope = control.closest ? control.closest('form') : null;
         if (!scope) { return; }
-        select.addEventListener('change', function () { syncWithdrawPanes(scope); });
-        syncWithdrawPanes(scope);
-      }(selects[i]));
+        control.addEventListener('change', function () { syncWithdrawPanes(scope); });
+        if (synced.indexOf(scope) === -1) { synced.push(scope); syncWithdrawPanes(scope); }
+      }(controls[i]));
     }
+
+    // "Max" fills the amount with everything available.
+    document.addEventListener('click', function (ev) {
+      var btn = ev.target.closest ? ev.target.closest('[data-fill]') : null;
+      if (!btn) { return; }
+      var input = document.getElementById(btn.getAttribute('data-fill-target'));
+      if (input) { input.value = btn.getAttribute('data-fill'); input.focus(); }
+    });
   }
 
   function initWithdrawModal() {

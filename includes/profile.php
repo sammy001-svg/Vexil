@@ -312,6 +312,16 @@ function bank_details_save($userId, array $in, array &$errors = array())
         'swift'        => strtoupper(trim(isset($in['swift']) ? $in['swift'] : '')),
     );
 
+    // The full number is never sent back to the browser, so an empty box
+    // means "keep the one on file", not "remove it".
+    if ($clean['account'] === '') {
+        $current = one('SELECT * FROM users WHERE id = ?', array((int) $userId));
+        $saved   = $current ? bank_details($current) : null;
+        if ($saved && $saved['account'] !== '') {
+            $clean['account'] = $saved['account'];
+        }
+    }
+
     if (strlen($clean['account_name']) < 3) {
         $errors['account_name'] = 'Enter the name exactly as the bank holds it.';
     }
@@ -361,6 +371,119 @@ function bank_destination(array $user)
     }
     $tail = $b['account'] !== '' ? '****' . substr($b['account'], -4) : '';
     return trim($b['bank_name'] . ' ' . $tail . ' - ' . $b['account_name'], ' -');
+}
+
+/** The last four digits only, for showing a saved account back to its owner. */
+function bank_masked(array $user)
+{
+    $b = bank_details($user);
+    if ($b === null || $b['account'] === '') {
+        return '';
+    }
+    return $b['bank_name'] . ' ••••' . substr($b['account'], -4);
+}
+
+// ---------------------------------------------------------------------------
+// PayPal
+// ---------------------------------------------------------------------------
+
+function paypal_email($user)
+{
+    return is_array($user) && !empty($user['paypal_email']) ? (string) $user['paypal_email'] : '';
+}
+
+/** "j•••@gmail.com" - enough to recognise, not enough to harvest. */
+function paypal_masked($email)
+{
+    $email = (string) $email;
+    $at = strpos($email, '@');
+    if ($at === false || $at < 1) {
+        return $email;
+    }
+    return substr($email, 0, 1) . '•••' . substr($email, $at);
+}
+
+/**
+ * Save the address PayPal payouts go to. An empty value leaves the saved one
+ * alone, so a form that only changes the bank account does not erase it.
+ */
+function paypal_save($userId, $email, &$error = null)
+{
+    $email = strtolower(trim((string) $email));
+    if ($email === '') {
+        return true;
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
+        $error = 'Enter the email address your PayPal account uses.';
+        return false;
+    }
+    update_row('users', array('paypal_email' => $email), 'id = ?', array((int) $userId));
+    audit('profile.paypal', 'user', $userId);
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// Payout methods
+// ---------------------------------------------------------------------------
+
+/** The ways a withdrawal can be paid. */
+function payout_methods()
+{
+    return array('bank' => 'Bank transfer', 'paypal' => 'PayPal');
+}
+
+/** A label for any method, including ones no longer offered. */
+function payout_method_label($method)
+{
+    $all = payout_methods() + array('mpesa' => 'M-Pesa', 'wire' => 'International wire');
+    return isset($all[$method]) ? $all[$method] : ucfirst((string) $method);
+}
+
+/** For each method: is it ready to use, and what to show for it. */
+function payout_options(array $user)
+{
+    $bank = bank_details_complete($user) ? bank_masked($user) : '';
+    $pp   = paypal_email($user);
+    return array(
+        'bank'   => array('ready' => $bank !== '', 'summary' => $bank),
+        'paypal' => array('ready' => $pp !== '',   'summary' => $pp !== '' ? paypal_masked($pp) : ''),
+    );
+}
+
+/**
+ * Where a payout is to go, in full, frozen at the moment it is requested.
+ * Returns array(destination text, payee details) or null when the method is
+ * not set up.
+ */
+function payout_payee(array $user, $method)
+{
+    if ($method === 'bank' && bank_details_complete($user)) {
+        $b = bank_details($user);
+        return array(bank_destination($user), array(
+            'method'       => 'bank',
+            'account_name' => $b['account_name'],
+            'bank_name'    => $b['bank_name'],
+            'branch'       => $b['branch'],
+            'account'      => $b['account'],
+            'swift'        => $b['swift'],
+        ));
+    }
+    if ($method === 'paypal' && paypal_email($user) !== '') {
+        $pp = paypal_email($user);
+        return array('PayPal - ' . $pp, array('method' => 'paypal', 'email' => $pp));
+    }
+    return null;
+}
+
+/** Read a payout's frozen payee back, or null when it has none. */
+function payout_payee_read(array $payout)
+{
+    if (empty($payout['payee_enc'])) {
+        return null;
+    }
+    $plain = decrypt_value($payout['payee_enc']);
+    $data  = $plain === null ? null : json_decode($plain, true);
+    return is_array($data) ? $data : null;
 }
 
 // ---------------------------------------------------------------------------

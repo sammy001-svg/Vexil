@@ -1561,36 +1561,109 @@ h1, h2 { letter-spacing: -.025em; }
 }
 .modal__x:hover { color: var(--ink); background-color: var(--bg-alt); }
 .modal__body { padding: 1.1rem 1.2rem; overflow-y: auto; }
-.modal__foot {
-  display: flex; gap: .6rem; justify-content: flex-end;
-  padding: .9rem 1.2rem; border-top: 1px solid var(--line);
-  background-color: var(--bg-tint); border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-}
-.modal__figure {
-  padding: .85rem 1rem; margin-bottom: 1rem;
-  background-color: var(--primary-100); border: 1px solid var(--primary-200);
-  border-radius: var(--radius);
-}
-.modal__figure-label {
-  display: block; font-family: var(--mono); font-size: .62rem;
-  letter-spacing: .12em; text-transform: uppercase; color: var(--primary-700);
-}
-.modal__figure-value {
-  display: block; margin-top: .2rem; font-size: 1.6rem; font-weight: 800;
-  color: var(--navy); letter-spacing: -.03em; font-variant-numeric: tabular-nums;
-}
-.modal__figure-note { display: block; margin-top: .3rem; font-size: .8rem; color: var(--body); }
 
 body.modal-open { overflow: hidden; }
+
+/* The withdrawal dialog is a narrow sheet: an amount, a destination, a button. */
+.modal__panel--sm { width: min(25rem, calc(100% - 2rem)); }
+.modal__panel--sm .modal__body { padding: 1rem 1.1rem 1.1rem; }
+
+/* --- Withdrawal form (dialog and wallet page) ------------------------------ */
+.wform .field { margin-bottom: .85rem; }
+.wform__avail {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+  margin-bottom: .9rem; padding: .65rem .85rem;
+  background-color: var(--bg-tint); border: 1px solid var(--line-soft); border-radius: 8px;
+}
+.wform__avail span {
+  font-family: var(--mono); font-size: .6rem; font-weight: 600;
+  letter-spacing: .13em; text-transform: uppercase; color: #8A9BA8;
+}
+.wform__avail strong {
+  font-size: 1.3rem; font-weight: 750; color: var(--navy);
+  letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+}
+.wform__note { margin: -.4rem 0 .9rem; font-size: .82rem; color: var(--warn); font-weight: 600; }
+
+.wform__amount .input { border-radius: 0; }
+.wform__max {
+  flex: none; padding: 0 .85rem; cursor: pointer;
+  background-color: #fff; border: 1px solid var(--line); border-left: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font: inherit; font-size: .78rem; font-weight: 650; color: var(--primary);
+}
+.wform__max:hover:not(:disabled) { background-color: var(--primary-100); }
+.wform__max:disabled { color: var(--muted); cursor: not-allowed; }
+
+.wform__to { min-width: 0; margin: 0 0 .9rem; padding: 0; border: 0; }
+.wform__to legend { padding: 0; margin-bottom: .45rem; }
+
+/* A destination is a card you pick. The real radio stays visible as the
+   indicator, so the choice still shows in a browser without :has(). */
+.wopt {
+  display: flex; align-items: center; gap: .7rem; cursor: pointer;
+  padding: .6rem .75rem; background-color: #fff;
+  border: 1px solid var(--line); border-radius: 8px;
+  transition: border-color .12s ease, background-color .12s ease;
+}
+.wopt + .wopt { margin-top: .45rem; }
+.wopt:hover { border-color: #C6D2DB; }
+.wopt input {
+  order: 3; flex: none; width: 17px; height: 17px; margin: 0;
+  accent-color: var(--primary); cursor: pointer;
+}
+.wopt__icon {
+  flex: none; width: 34px; height: 34px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  background-color: var(--bg-alt); color: var(--body);
+}
+.wopt__text { flex: 1; min-width: 0; }
+.wopt__name { display: block; font-size: .88rem; font-weight: 650; color: var(--ink); line-height: 1.3; }
+.wopt__sub {
+  display: block; margin-top: .05rem; font-family: var(--mono); font-size: .76rem;
+  color: var(--muted); overflow-wrap: anywhere;
+}
+.wopt__sub.is-empty { font-family: inherit; font-weight: 600; color: var(--primary); }
+.wopt:has(input:checked) { border-color: var(--primary); background-color: var(--primary-100); }
+.wopt:has(input:checked) .wopt__icon { background-color: #fff; color: var(--primary); }
+.wopt:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.wopt:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+
+/* Fields for a method with nothing on file, tucked under the choices. */
+.wform__pane {
+  margin: -.35rem 0 .9rem; padding: .8rem .8rem .1rem;
+  background-color: var(--bg-tint); border: 1px solid var(--line-soft); border-radius: 8px;
+}
+.wform__two, .pdform__two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .7rem; }
+.wform__edit {
+  display: block; margin-top: .7rem; text-align: center;
+  font-size: .8rem; font-weight: 600;
+}
+
+/* --- Payout details (wallet page) ------------------------------------------ */
+.pdform__set { min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; }
+.pdform__set + .pdform__set { padding-top: 1rem; border-top: 1px solid var(--line-soft); }
+.pdform__set legend {
+  display: flex; align-items: center; gap: .45rem; padding: 0; margin-bottom: .6rem;
+  font-size: .85rem; font-weight: 700; color: var(--navy);
+}
+.pdform__set legend svg { color: var(--primary); }
+.pdform .field { margin-bottom: .8rem; }
+.pdform__lock {
+  display: flex; align-items: center; justify-content: center; gap: .35rem;
+  margin: .65rem 0 0; font-size: .76rem; color: var(--muted);
+}
+
+@media (max-width: 420px) {
+  .wform__two, .pdform__two { grid-template-columns: 1fr; }
+}
 
 @media (max-width: 560px) {
   .modal__panel {
     margin: auto 0 0; width: 100%; max-height: 92vh;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
-  .modal__foot { border-radius: 0; }
-  .modal__foot .btn { flex: 1 1 0; }
-}
+  }
 
 /* --- Copy-to-clipboard ---------------------------------------------------- */
 .copy-btn {

@@ -596,7 +596,7 @@ function transaction_manual($userId, $direction, $kind, $amountCents, $descripti
 }
 
 /** Donor-initiated withdrawal request. */
-function payout_request($userId, $amountCents, $method, $destination)
+function payout_request($userId, $amountCents, $method, $destination, array $payee = null)
 {
     $bal = balances($userId);
     if ($amountCents <= 0) {
@@ -615,12 +615,25 @@ function payout_request($userId, $amountCents, $method, $destination)
         $reference = make_reference('VX-PAY');
     }
 
+    // The full payee - account number included - is encrypted with the payout
+    // so staff can pay it, and so later edits to the donor's saved details
+    // cannot redirect a payment that has already been asked for.
+    $payeeEnc = null;
+    if ($payee !== null) {
+        $payeeEnc = encrypt_value(json_encode($payee));
+        if ($payeeEnc === null) {
+            throw new RuntimeException('Your payment details could not be stored securely. '
+                . 'Please tell your coordinator.');
+        }
+    }
+
     $id = insert('payouts', array(
         'reference'    => $reference,
         'user_id'      => (int) $userId,
         'amount_cents' => (int) $amountCents,
         'method'       => $method,
         'destination'  => $destination,
+        'payee_enc'    => $payeeEnc,
         'status'       => 'requested',
     ));
 

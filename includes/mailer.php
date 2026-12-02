@@ -555,7 +555,7 @@ function mail_password_reset(array $user, $token)
 /** 8. Payout processed. */
 function mail_payout_paid(array $user, array $payout, array $bal)
 {
-    $methods = array('bank' => 'Bank transfer', 'mpesa' => 'M-Pesa', 'wire' => 'International wire');
+    $methods = payout_methods() + array('mpesa' => 'M-Pesa', 'wire' => 'International wire');
     $body =
         '<p>Hello ' . e($user['full_name']) . ',</p>'
       . '<p>Your withdrawal request has been processed and the funds have been released.</p>'
@@ -703,7 +703,7 @@ function mail_session_missed(array $user, array $appt, $status, $amountCents)
 /** 13. Withdrawal request received - acts as the donor's acknowledgement. */
 function mail_payout_requested(array $user, array $payout, array $bal)
 {
-    $methods = array('bank' => 'Bank transfer', 'mpesa' => 'M-Pesa', 'wire' => 'International wire');
+    $methods = payout_methods() + array('mpesa' => 'M-Pesa', 'wire' => 'International wire');
 
     $body =
         '<p>Hello ' . e($user['full_name']) . ',</p>'
