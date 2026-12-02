@@ -486,6 +486,23 @@ code, kbd, .mono {
 
 .alert-stack { margin-bottom: 1.4rem; }
 
+/* --- Callouts --------------------------------------------------------------
+   An aside within a page: quieter than an alert, which reports what just
+   happened. These were only ever defined in admin.css, so on every public
+   and portal page that used one - the terms, the contact page, the
+   withdrawal dialog - the text sat there unboxed. admin.css loads after this
+   file and keeps its own version for the admin area. */
+.callout {
+  padding: .85rem 1.05rem; border-radius: var(--radius);
+  background-color: var(--primary-100); border: 1px solid var(--primary-200);
+  font-size: .9rem; line-height: 1.55; color: #084A6E;
+}
+.callout > :last-child { margin-bottom: 0; }
+.callout strong { color: inherit; }
+.callout a { color: inherit; text-decoration: underline; }
+.callout--warn { background-color: var(--warn-bg); border-color: #EBD9B0; color: #7A5200; }
+.callout--ok   { background-color: var(--ok-bg);   border-color: #BFDFCD; color: #14603A; }
+
 /* ---------------------------------------------------------------- forms - */
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1.1rem 1.3rem; }
 .form-grid--2 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
@@ -1471,7 +1488,9 @@ h1, h2 { letter-spacing: -.025em; }
 .cflow__step.is-current .cflow__num { background-color: var(--primary); }
 
 .cflow__body { display: block; font-size: .9rem; line-height: 1.5; }
-.cflow__body strong { display: block; color: var(--navy); font-weight: 650; }
+.cflow__body > strong { display: block; color: var(--navy); font-weight: 650; }
+/* An amount in the middle of a sentence stays in the sentence. */
+.cflow__note strong { font-weight: 700; color: var(--navy); }
 .cflow__note { display: block; margin-top: .22rem; color: var(--muted); font-size: .84rem; }
 .cflow__note em { font-style: normal; font-weight: 650; color: var(--body); }
 
@@ -1994,6 +2013,11 @@ body.modal-open { overflow: hidden; }
   padding: .72rem 1rem; font-size: .88rem; border-radius: var(--p-radius-sm);
   border-left-width: 3px; box-shadow: var(--p-shadow);
 }
+
+.is-portal .callout { border-radius: var(--p-radius-sm); border-left-width: 3px; font-size: .87rem; }
+.is-portal .callout:not(.callout--warn):not(.callout--ok) { border-left-color: var(--primary); }
+.is-portal .callout--warn { border-left-color: var(--warn); }
+.is-portal .callout--ok   { border-left-color: var(--ok); }
 
 /* --- panels ---------------------------------------------------------------- */
 .is-portal .panel {

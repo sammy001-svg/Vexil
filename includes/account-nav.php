@@ -6,16 +6,23 @@
  * navigation - so each reads as its own thing. On a phone the same markup
  * collapses to compact rows and a scrolling tab strip, so the page's own
  * content starts on the first screen instead of under 800px of sidebar.
+ *
+ * It runs inside its own function so none of its variables reach the page
+ * that includes it. It used to share the page's scope, and its nav loop's
+ * $link overwrote the referrals page's own $link - which is why that page
+ * showed "Array" where the referral link should have been.
  */
+(function () {
 $me     = current_user();
 $unread = notifications_unread_count($me['id']);
 $app    = application_latest($me['id']);
 $tier   = $me['category_id'] ? category_find($me['category_id']) : null;
 
-$owedFee = (int) scalar_safe(
-    'SELECT COUNT(*) FROM payments WHERE user_id = ? AND status IN ("pending","processing","failed","cancelled","expired")',
-    array((int) $me['id']), 0);
-$feeDue = $owedFee > 0 || ($app && $app['status'] === 'awaiting_payment');
+// A fee is owed only while the application is waiting on it. Counting failed
+// or expired payment attempts instead kept a donor who retried and paid
+// looking at "fee due" for ever, because the failed first attempt never goes
+// away.
+$feeDue = $app && $app['status'] === 'awaiting_payment';
 
 $sideBal = balances($me['id']);
 $sideRef = referrals_open() ? referral_stats($me['id']) : null;
@@ -40,7 +47,7 @@ $navGroups = array(
     ),
     'Money' => array_values(array_filter(array(
         array('wallet.php',      'Wallet',           'money',    0),
-        $feeDue ? array('payment.php', 'Registration fee', 'card', max(1, $owedFee)) : null,
+        $feeDue ? array('payment.php', 'Registration fee', 'card', 1) : null,
         array('statement.php',   'Statement',        'print',    0),
         $sideRef !== null ? array('referrals.php', 'Refer a friend', 'users', 0) : null,
     ))),
@@ -212,3 +219,5 @@ $here = current_page();
 </aside>
 
 <?php require __DIR__ . '/withdraw-modal.php'; ?>
+<?php
+})();
