@@ -88,49 +88,52 @@ $wfe = function ($k) use ($wfErr) {
           </span>
         </span>
       </label>
+      <?php // Its fields, when there is nothing on file, open right under it. ?>
+      <?php if ($m === 'bank'): ?>
+      <?php if (!$wfOpts['bank']['ready']): ?>
+        <div class="wform__pane" data-withdraw-pane="bank"<?= $wfMethod === 'bank' ? '' : ' hidden' ?>>
+          <div class="field">
+            <label class="label" for="<?= $wfP ?>account_name">Account name</label>
+            <input class="input<?= isset($wfErr['account_name']) ? ' is-invalid' : '' ?>" type="text"
+                   id="<?= $wfP ?>account_name" name="account_name" autocomplete="name"
+                   value="<?= e($wfv('account_name', $wfUser['full_name'])) ?>">
+            <?= $wfe('account_name') ?>
+          </div>
+          <div class="wform__two">
+            <div class="field">
+              <label class="label" for="<?= $wfP ?>bank_name">Bank</label>
+              <input class="input<?= isset($wfErr['bank_name']) ? ' is-invalid' : '' ?>" type="text"
+                     id="<?= $wfP ?>bank_name" name="bank_name" value="<?= e($wfv('bank_name')) ?>"
+                     placeholder="e.g. Equity Bank">
+              <?= $wfe('bank_name') ?>
+            </div>
+            <div class="field">
+              <label class="label" for="<?= $wfP ?>account">Account number</label>
+              <input class="input<?= isset($wfErr['account']) ? ' is-invalid' : '' ?>" type="text"
+                     id="<?= $wfP ?>account" name="account" inputmode="numeric" autocomplete="off"
+                     value="<?= e($wfv('account')) ?>">
+              <?= $wfe('account') ?>
+            </div>
+          </div>
+        </div>
+      <?php endif; ?>
+      <?php elseif ($m === 'paypal'): ?>
+      <?php if (!$wfOpts['paypal']['ready']): ?>
+        <div class="wform__pane" data-withdraw-pane="paypal"<?= $wfMethod === 'paypal' ? '' : ' hidden' ?>>
+          <div class="field">
+            <label class="label" for="<?= $wfP ?>paypal_email">PayPal email</label>
+            <input class="input<?= isset($wfErr['paypal_email']) ? ' is-invalid' : '' ?>" type="email"
+                   id="<?= $wfP ?>paypal_email" name="paypal_email" autocomplete="email"
+                   value="<?= e($wfv('paypal_email', $wfUser['email'])) ?>">
+            <?= $wfe('paypal_email') ?>
+          </div>
+        </div>
+      <?php endif; ?>
+      <?php endif; ?>
     <?php endforeach; ?>
     <?= $wfe('method') ?>
   </fieldset>
 
-  <?php if (!$wfOpts['bank']['ready']): ?>
-    <div class="wform__pane" data-withdraw-pane="bank"<?= $wfMethod === 'bank' ? '' : ' hidden' ?>>
-      <div class="field">
-        <label class="label" for="<?= $wfP ?>account_name">Account name</label>
-        <input class="input<?= isset($wfErr['account_name']) ? ' is-invalid' : '' ?>" type="text"
-               id="<?= $wfP ?>account_name" name="account_name" autocomplete="name"
-               value="<?= e($wfv('account_name', $wfUser['full_name'])) ?>">
-        <?= $wfe('account_name') ?>
-      </div>
-      <div class="wform__two">
-        <div class="field">
-          <label class="label" for="<?= $wfP ?>bank_name">Bank</label>
-          <input class="input<?= isset($wfErr['bank_name']) ? ' is-invalid' : '' ?>" type="text"
-                 id="<?= $wfP ?>bank_name" name="bank_name" value="<?= e($wfv('bank_name')) ?>"
-                 placeholder="e.g. Equity Bank">
-          <?= $wfe('bank_name') ?>
-        </div>
-        <div class="field">
-          <label class="label" for="<?= $wfP ?>account">Account number</label>
-          <input class="input<?= isset($wfErr['account']) ? ' is-invalid' : '' ?>" type="text"
-                 id="<?= $wfP ?>account" name="account" inputmode="numeric" autocomplete="off"
-                 value="<?= e($wfv('account')) ?>">
-          <?= $wfe('account') ?>
-        </div>
-      </div>
-    </div>
-  <?php endif; ?>
-
-  <?php if (!$wfOpts['paypal']['ready']): ?>
-    <div class="wform__pane" data-withdraw-pane="paypal"<?= $wfMethod === 'paypal' ? '' : ' hidden' ?>>
-      <div class="field">
-        <label class="label" for="<?= $wfP ?>paypal_email">PayPal email</label>
-        <input class="input<?= isset($wfErr['paypal_email']) ? ' is-invalid' : '' ?>" type="email"
-               id="<?= $wfP ?>paypal_email" name="paypal_email" autocomplete="email"
-               value="<?= e($wfv('paypal_email', $wfUser['email'])) ?>">
-        <?= $wfe('paypal_email') ?>
-      </div>
-    </div>
-  <?php endif; ?>
 
   <button class="btn btn--block wform__go" type="submit" data-busy="Requesting..."
           <?= $wfReady ? '' : 'disabled' ?>>

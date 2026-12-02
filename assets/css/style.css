@@ -1595,8 +1595,14 @@ body.modal-open { overflow: hidden; }
 .wform__max:hover:not(:disabled) { background-color: var(--primary-100); }
 .wform__max:disabled { color: var(--muted); cursor: not-allowed; }
 
-.wform__to { min-width: 0; margin: 0 0 .9rem; padding: 0; border: 0; }
-.wform__to legend { padding: 0; margin-bottom: .45rem; }
+/* Two classes, to outrank the global fieldset:last-of-type { margin-bottom: 0 },
+   which this - the form's only fieldset - otherwise matches. */
+.wform .wform__to { min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; }
+/* The global legend style is a section heading; here it is a field label. */
+.wform__to legend {
+  width: auto; padding: 0; margin-bottom: .45rem; border: 0;
+  text-transform: none; letter-spacing: normal;
+}
 
 /* A destination is a card you pick. The real radio stays visible as the
    indicator, so the choice still shows in a browser without :has(). */
@@ -1631,10 +1637,12 @@ body.modal-open { overflow: hidden; }
 
 /* Fields for a method with nothing on file, tucked under the choices. */
 .wform__pane {
-  margin: -.35rem 0 .9rem; padding: .8rem .8rem .1rem;
+  margin: .35rem 0 0; padding: .8rem .8rem .1rem;
   background-color: var(--bg-tint); border: 1px solid var(--line-soft); border-radius: 8px;
 }
-.wform__two, .pdform__two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .7rem; }
+/* Two up only where there is room for two: this sits in a 400px dialog and in
+   a narrow wallet column, so it follows its container, not the screen. */
+.wform__two, .pdform__two { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 .7rem; }
 .wform__edit {
   display: block; margin-top: .7rem; text-align: center;
   font-size: .8rem; font-weight: 600;
@@ -1644,9 +1652,12 @@ body.modal-open { overflow: hidden; }
 .pdform__set { min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; }
 .pdform__set + .pdform__set { padding-top: 1rem; border-top: 1px solid var(--line-soft); }
 .pdform__set legend {
-  display: flex; align-items: center; gap: .45rem; padding: 0; margin-bottom: .6rem;
+  display: flex; align-items: center; gap: .45rem; width: auto; padding: 0; margin-bottom: .6rem;
+  border: 0; text-transform: none; letter-spacing: normal;
   font-size: .85rem; font-weight: 700; color: var(--navy);
 }
+/* The global fieldset:last-of-type drops the gap above the save button. */
+.pdform .pdform__set:last-of-type { margin-bottom: 1rem; }
 .pdform__set legend svg { color: var(--primary); }
 .pdform .field { margin-bottom: .8rem; }
 .pdform__lock {
@@ -1654,9 +1665,7 @@ body.modal-open { overflow: hidden; }
   margin: .65rem 0 0; font-size: .76rem; color: var(--muted);
 }
 
-@media (max-width: 420px) {
-  .wform__two, .pdform__two { grid-template-columns: 1fr; }
-}
+
 
 @media (max-width: 560px) {
   .modal__panel {

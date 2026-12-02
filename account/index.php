@@ -293,7 +293,7 @@ require_once __DIR__ . '/../includes/header.php';
 
               <div class="btn-row wallet-brief__actions">
                 <?php if ($bal['available'] > 0): ?>
-                  <a class="btn btn--sm" href="<?= e(url('account/wallet.php')) ?>">
+                  <a class="btn btn--sm" href="<?= e(url('account/wallet.php#withdraw')) ?>" data-withdraw-open>
                     <?= icon('money', 15) ?> Withdraw <?= e(money($bal['available'])) ?>
                   </a>
                 <?php else: ?>

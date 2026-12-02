@@ -224,3 +224,14 @@ body.admin { background-color: var(--bg-alt); }
   .panel__head { padding: .9rem 1rem; }
   .admin-body .table th, .admin-body .table td { padding: .6rem .55rem; }
 }
+
+/* --- Payee details on an open payout --------------------------------------- */
+.payee { margin-top: .35rem; font-size: .8rem; }
+.payee summary { cursor: pointer; color: var(--primary); font-weight: 600; }
+.payee dl {
+  display: grid; grid-template-columns: auto 1fr; gap: .15rem .7rem;
+  margin: .4rem 0 0; padding: .55rem .7rem;
+  background-color: var(--bg-tint); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.payee dt { color: var(--muted); }
+.payee dd { margin: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }

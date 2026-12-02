@@ -115,8 +115,43 @@ $owed = (int) scalar('SELECT COALESCE(SUM(amount_cents),0) FROM payouts WHERE st
                 </div>
               </td>
               <td>
-                <span class="table__primary"><?= e(strtoupper($r['method'])) ?></span>
+                <span class="table__primary"><?= e(payout_method_label($r['method'])) ?></span>
                 <span class="table__sub"><?= e($r['destination']) ?></span>
+                <?php
+                // Staff paying an open payout need the full details, account
+                // number included - without them a bank transfer cannot be
+                // made. They come from the copy frozen when the donor asked,
+                // so later edits cannot redirect this payment. Closed payouts
+                // show only the summary above.
+                $payee = null; $payeeIsCurrent = false;
+                if (in_array($r['status'], array('requested', 'approved'), true)) {
+                    $payee = payout_payee_read($r);
+                    if ($payee === null) {
+                        // Requested before payouts froze their details: fall back
+                        // to what the donor has on file now, and say so.
+                        $pu = one('SELECT * FROM users WHERE id = ?', array((int) $r['user_id']));
+                        $cur = $pu ? payout_payee($pu, $r['method']) : null;
+                        if ($cur) { $payee = $cur[1]; $payeeIsCurrent = true; }
+                    }
+                }
+                ?>
+                <?php if ($payee): ?>
+                  <details class="payee">
+                    <summary>Payment details<?= $payeeIsCurrent ? ' (current, not as requested)' : '' ?></summary>
+                    <dl>
+                      <?php if ($payee['method'] === 'paypal'): ?>
+                        <dt>PayPal</dt><dd class="mono-sm"><?= e($payee['email']) ?></dd>
+                      <?php else: ?>
+                        <dt>Name</dt><dd><?= e($payee['account_name']) ?></dd>
+                        <dt>Bank</dt><dd><?= e($payee['bank_name']) ?><?= $payee['branch'] !== '' ? ', ' . e($payee['branch']) : '' ?></dd>
+                        <dt>Account</dt><dd class="mono-sm"><?= e($payee['account']) ?></dd>
+                        <?php if ($payee['swift'] !== ''): ?><dt>SWIFT</dt><dd class="mono-sm"><?= e($payee['swift']) ?></dd><?php endif; ?>
+                      <?php endif; ?>
+                    </dl>
+                  </details>
+                <?php elseif (in_array($r['status'], array('requested', 'approved'), true)): ?>
+                  <span class="table__sub" style="color:var(--warn)">No payment details on file &mdash; confirm them with the donor.</span>
+                <?php endif; ?>
               </td>
               <td class="num"><strong><?= e(money($r['amount_cents'])) ?></strong></td>
               <td class="num"><?= e(money($b['available'])) ?></td>

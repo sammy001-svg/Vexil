@@ -527,14 +527,29 @@ applications.
 
 ### Withdrawals
 
-The **Request withdrawal** button is on every portal page, beside the pending and available
-balances. It opens a dialog that collects the amount and, for a bank transfer, the account
-details. With JavaScript off the button is an ordinary link to the wallet, where the same
-fields are on the page — nothing here is required to ask for money.
+Withdrawals are paid **by bank transfer or PayPal**, nothing else. A donor saves both sets of
+details once, under **Wallet → Payout details**, and from then on a withdrawal is three
+things: an amount, which of the two to pay to, and one button.
 
-Bank details are saved on the donor so they are typed once. **The account number is encrypted
-at rest** and never shown in full again, including to staff processing the payment; the payout
-record carries only the bank, the last four digits and the account name.
+The **Request withdrawal** button sits beside the balance on every portal page and opens a small
+dialog showing the saved destinations as choices (`Equity Bank ••••4821`,
+`d•••@example.com`). Fields appear only for a method with nothing on file yet. The dialog
+and the wallet page render the same form from one file, so they cannot drift apart. Without
+JavaScript the button is a link to the wallet, where the same form is on the page.
+
+**The account number is encrypted at rest and never sent back to the browser**, not even into
+a form field. To change other bank details, the donor leaves the account-number box empty and
+the number on file is kept.
+
+**Each payout freezes where it is to go.** At the moment it is requested, the full payee
+— account number included — is encrypted onto the payout itself. Staff processing it on
+**Admin → Payouts** open *Payment details* on the row and pay to exactly that. A donor editing
+their saved details afterwards cannot redirect a payment already asked for. Open payouts from
+before this was introduced fall back to the donor's current details, labelled as such.
+
+M-Pesa and international wire are no longer offered. Old payouts recorded that way stay valid
+and keep their labels. Apply `sql/migrations/005_payout_methods.sql`, or press *Create the
+tables* in `install.php`.
 
 ### Referrals
 
