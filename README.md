@@ -510,6 +510,63 @@ with no `php.ini` access needed. Most Linux and cPanel hosts already have this s
 
 ---
 
+## 8A. Profile photos, withdrawals and referrals
+
+### Profile photos
+
+A donor uploads one under **My details**, and the portal asks for one until they do. Nothing
+uploaded is written inside the web root: files live in `storage/uploads/avatars` and are served
+by `account/avatar.php`, which sets the type itself. A file nobody can request as a script
+cannot be executed as one, whatever it contains.
+
+On top of that the bytes must pass `getimagesize()`, the stored name is generated rather than
+taken from the upload, and the extension comes from the detected type. Where GD is present the
+image is re-encoded and resized, which discards EXIF and anything appended after the image
+data. A donor may see only their own photo; staff may see any, because they review
+applications.
+
+### Withdrawals
+
+The **Request withdrawal** button is on every portal page, beside the pending and available
+balances. It opens a dialog that collects the amount and, for a bank transfer, the account
+details. With JavaScript off the button is an ordinary link to the wallet, where the same
+fields are on the page — nothing here is required to ask for money.
+
+Bank details are saved on the donor so they are typed once. **The account number is encrypted
+at rest** and never shown in full again, including to staff processing the payment; the payout
+record carries only the bank, the last four digits and the account name.
+
+### Referrals
+
+Every donor has a referral code and a link (`register.php?ref=CODE`). Someone arriving on that
+link sees who referred them before they sign up.
+
+| When | What happens |
+|---|---|
+| They register on the link | The referral is recorded. Nothing is owed yet. |
+| They complete their application **and** the registration fee settles | The referral qualifies. The referrer is emailed and texted. |
+| Every collection they are paid for | The referrer is credited **15%** of that payment. |
+
+Two properties worth being explicit about:
+
+- **The referred donor is never reduced.** The bonus is funded by Vexil and added on top, so
+  someone you refer is paid exactly what they would have been paid otherwise. The portal says
+  so in three places, because the first thing most people assume is that it comes out of their
+  money.
+- **A bonus is paid once per earning.** A unique key on
+  `(user_id, kind, source_transaction_id)` enforces it, so re-running anything cannot pay
+  twice.
+
+Qualification deliberately waits for the fee rather than the sign-up: that is what stops
+bonuses being farmed from accounts that register and go no further. Self-referral is refused,
+and a second code cannot overwrite the first — the person who actually brought someone in is
+the one who gets paid.
+
+The rate and the on/off switch are under **Admin → Settings → Referral programme**. Changing
+the rate affects future bonuses only; what has already been credited stands.
+
+---
+
 ## 9. Design
 
 Light interface only — there is no dark mode and no theme toggle. Every surface is a flat

@@ -99,6 +99,15 @@ if (isset($_POST['action'])) {
 
                 // Split on semicolons at end of line, which is safe for these files.
                 foreach (preg_split('/;\s*[\r\n]+/', $sql) as $stmt) {
+                    // Drop leading comment lines rather than skipping the whole chunk.
+                    // A statement preceded by a comment used to be dropped in silence,
+                    // so a migration could report success having applied none of itself.
+                    // \v is any vertical whitespace, so no literal newline is needed here.
+                    $lines = preg_split('/\v/', $stmt);
+                    while ($lines && (trim($lines[0]) === "" || substr(ltrim($lines[0]), 0, 2) === "--")) {
+                        array_shift($lines);
+                    }
+                    $stmt = implode(PHP_EOL, $lines);
                     $stmt = trim($stmt);
                     if ($stmt === '' || strpos($stmt, '--') === 0) {
                         continue;

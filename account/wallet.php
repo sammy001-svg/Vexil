@@ -10,34 +10,67 @@ $cat    = $me['category_id'] ? category_find($me['category_id']) : null;
 $minOut = (int) setting('min_payout_cents', 5000);
 $errors = array();
 
-$form = array('amount' => '', 'method' => 'mpesa', 'destination' => '');
+$bank = bank_details($me);
+
+$form = array(
+    'amount'       => '',
+    'method'       => bank_details_complete($me) ? 'bank' : 'mpesa',
+    'destination'  => '',
+    'account_name' => $bank ? $bank['account_name'] : $me['full_name'],
+    'bank_name'    => $bank ? $bank['bank_name']    : '',
+    'branch'       => $bank ? $bank['branch']       : '',
+    'account'      => $bank ? $bank['account']      : '',
+    'swift'        => $bank ? $bank['swift']        : '',
+);
 
 if (is_post() && input('action') === 'payout') {
     csrf_verify();
 
-    $form['method']      = input('method');
-    $form['destination'] = input('destination');
-    $form['amount']      = input('amount');
+    foreach (array_keys($form) as $k) {
+        $form[$k] = input($k);
+    }
 
     $cents = (int) round(((float) str_replace(array(',', ' '), '', $form['amount'])) * 100);
 
     if (!in_array($form['method'], array('mpesa', 'bank', 'wire'), true)) {
         $errors['method'] = 'Choose a payment method.';
     }
-    if (strlen($form['destination']) < 6) {
-        $errors['destination'] = $form['method'] === 'mpesa'
-            ? 'Enter the M-Pesa number to pay.'
-            : 'Enter the account number or IBAN to pay.';
-    }
     if ($cents <= 0) {
         $errors['amount'] = 'Enter the amount you want to withdraw.';
     }
 
-    if (!$errors) {
+    $destination = '';
+
+    if ($form['method'] === 'mpesa') {
+        if (msisdn($form['destination']) === null) {
+            $errors['destination'] = 'Enter the M-Pesa number to pay, for example 0712 345 678.';
+        } else {
+            $destination = msisdn_display(msisdn($form['destination']));
+        }
+
+    } else {
+        // Bank and wire both need real account details. They are saved on the
+        // donor so this is typed once, and the account number is encrypted.
+        $bankErrors = array();
+        if (bank_details_save($me['id'], array(
+                'account_name' => $form['account_name'],
+                'bank_name'    => $form['bank_name'],
+                'branch'       => $form['branch'],
+                'account'      => $form['account'],
+                'swift'        => $form['swift'],
+            ), $bankErrors)) {
+            $me          = current_user(true);
+            $destination = bank_destination($me);
+        } else {
+            $errors += $bankErrors;
+        }
+    }
+
+    if (!$errors && $destination !== '') {
         try {
-            payout_request($me['id'], $cents, $form['method'], $form['destination']);
+            payout_request($me['id'], $cents, $form['method'], $destination);
             flash('success', '<strong>Withdrawal requested.</strong> ' . e(money($cents))
-                . ' will be sent to ' . e($form['destination'])
+                . ' will be sent to ' . e($destination)
                 . '. Payments are normally processed within three business days, and you will '
                 . 'receive a receipt by email.');
             redirect('account/wallet.php');
@@ -183,21 +216,86 @@ require_once __DIR__ . '/../includes/header.php';
 
                     <div class="field">
                       <label class="label" for="method">Payment method</label>
-                      <select class="select" id="method" name="method">
+                      <select class="select" id="method" name="method" data-withdraw-method>
+                        <option value="bank"<?= $form['method'] === 'bank' ? ' selected' : '' ?>>Bank transfer (direct debit)</option>
                         <option value="mpesa"<?= $form['method'] === 'mpesa' ? ' selected' : '' ?>>M-Pesa</option>
-                        <option value="bank"<?= $form['method'] === 'bank' ? ' selected' : '' ?>>Bank transfer</option>
                         <option value="wire"<?= $form['method'] === 'wire' ? ' selected' : '' ?>>International wire</option>
                       </select>
                     </div>
 
-                    <div class="field">
-                      <label class="label" for="destination">Pay to</label>
-                      <input class="input<?= isset($errors['destination']) ? ' is-invalid' : '' ?>" type="text"
-                             id="destination" name="destination" value="<?= e($form['destination']) ?>"
-                             placeholder="M-Pesa number or account / IBAN">
-                      <?php if (isset($errors['destination'])): ?>
-                        <span class="error-text"><?= e($errors['destination']) ?></span>
-                      <?php endif; ?>
+                    <!-- Mirrors the dialog, because this is the page the
+                         dialog posts to and the page it falls back to. A
+                         validation failure lands here, so the fields that
+                         failed have to exist here too. -->
+                    <div data-withdraw-pane="mpesa"<?= $form['method'] === 'mpesa' ? '' : ' hidden' ?>>
+                      <div class="field">
+                        <label class="label" for="destination">M-Pesa number</label>
+                        <input class="input<?= isset($errors['destination']) ? ' is-invalid' : '' ?>" type="tel"
+                               id="destination" name="destination" value="<?= e($form['destination']) ?>"
+                               placeholder="0712 345 678">
+                        <?php if (isset($errors['destination'])): ?>
+                          <span class="error-text"><?= e($errors['destination']) ?></span>
+                        <?php endif; ?>
+                      </div>
+                    </div>
+
+                    <div data-withdraw-pane="bank"<?= $form['method'] === 'mpesa' ? ' hidden' : '' ?>>
+                      <div class="field">
+                        <label class="label" for="account_name">Account holder's name</label>
+                        <input class="input<?= isset($errors['account_name']) ? ' is-invalid' : '' ?>" type="text"
+                               id="account_name" name="account_name" value="<?= e($form['account_name']) ?>"
+                               placeholder="As the bank holds it">
+                        <?php if (isset($errors['account_name'])): ?>
+                          <span class="error-text"><?= e($errors['account_name']) ?></span>
+                        <?php else: ?>
+                          <span class="hint">A name that does not match the account is the
+                            commonest reason a transfer is sent back.</span>
+                        <?php endif; ?>
+                      </div>
+
+                      <div class="field">
+                        <label class="label" for="bank_name">Bank</label>
+                        <input class="input<?= isset($errors['bank_name']) ? ' is-invalid' : '' ?>" type="text"
+                               id="bank_name" name="bank_name" value="<?= e($form['bank_name']) ?>"
+                               placeholder="Equity Bank, KCB, Co-operative Bank...">
+                        <?php if (isset($errors['bank_name'])): ?>
+                          <span class="error-text"><?= e($errors['bank_name']) ?></span>
+                        <?php endif; ?>
+                      </div>
+
+                      <div class="grid--split" style="--split:1fr 1fr;display:grid;gap:.9rem">
+                        <div class="field">
+                          <label class="label" for="account">Account number</label>
+                          <input class="input<?= isset($errors['account']) ? ' is-invalid' : '' ?>" type="text"
+                                 id="account" name="account" autocomplete="off"
+                                 value="<?= e($form['account']) ?>" placeholder="0123456789">
+                          <?php if (isset($errors['account'])): ?>
+                            <span class="error-text"><?= e($errors['account']) ?></span>
+                          <?php endif; ?>
+                        </div>
+                        <div class="field">
+                          <label class="label" for="branch">Branch <span class="muted">(optional)</span></label>
+                          <input class="input" type="text" id="branch" name="branch"
+                                 value="<?= e($form['branch']) ?>" placeholder="Westlands">
+                        </div>
+                      </div>
+
+                      <div class="field">
+                        <label class="label" for="swift">
+                          SWIFT / BIC <span class="muted">(for an international wire)</span>
+                        </label>
+                        <input class="input<?= isset($errors['swift']) ? ' is-invalid' : '' ?>" type="text"
+                               id="swift" name="swift" maxlength="11" value="<?= e($form['swift']) ?>"
+                               placeholder="EQBLKENA">
+                        <?php if (isset($errors['swift'])): ?>
+                          <span class="error-text"><?= e($errors['swift']) ?></span>
+                        <?php endif; ?>
+                      </div>
+
+                      <p class="hint">
+                        <?= icon('lock', 13) ?>
+                        Your account number is stored encrypted and is never shown in full again.
+                      </p>
                     </div>
 
                     <button class="btn btn--block" type="submit" data-busy="Requesting...">

@@ -88,6 +88,7 @@ require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/sms.php';
 require_once __DIR__ . '/mpesa.php';
 require_once __DIR__ . '/donor.php';
+require_once __DIR__ . '/profile.php';
 require_once __DIR__ . '/payments.php';
 
 // --- First-run guard --------------------------------------------------------

@@ -14,7 +14,27 @@ $form   = array(
     'city'      => $me['city'],
 );
 
-if (is_post()) {
+// --- photograph -------------------------------------------------------------
+// Handled before the details form, and separately, so a failed upload never
+// discards details the donor has just typed and vice versa.
+if (is_post() && input('action') === 'avatar') {
+    csrf_verify();
+
+    if (input('remove') !== '') {
+        avatar_remove($me['id']);
+        flash('success', 'Your photo has been removed.');
+    } else {
+        $err = null;
+        if (avatar_store($me['id'], isset($_FILES['photo']) ? $_FILES['photo'] : array(), $err)) {
+            flash('success', 'Your photo has been updated.');
+        } else {
+            flash('error', e($err));
+        }
+    }
+    redirect('account/profile.php#photo');
+}
+
+if (is_post() && input('action') !== 'avatar') {
     csrf_verify();
     foreach (array_keys($form) as $k) {
         $form[$k] = input($k);
@@ -111,6 +131,63 @@ require_once __DIR__ . '/../includes/header.php';
           <div class="panel">
             <div class="panel__head"><h2>Contact details</h2></div>
             <div class="panel__body">
+              <!-- ------------------------------------------------ photo --- -->
+              <div class="panel lift mb-2" id="photo">
+                <div class="panel__head">
+                  <h2>Profile photo</h2>
+                  <?php if (!has_avatar($me)): ?>
+                    <?= badge('pending', 'Not set') ?>
+                  <?php endif; ?>
+                </div>
+                <div class="panel__body">
+                  <?php if (!has_avatar($me)): ?>
+                    <div class="callout callout--warn mb-2" style="font-size:.9rem">
+                      <strong>You have not added a photo yet.</strong>
+                      Your coordinator uses it to recognise you at the collection suite, and it
+                      is only ever seen by you and Vexil staff &mdash; never by recipients and
+                      never on the public site.
+                    </div>
+                  <?php endif; ?>
+
+                  <form method="post" enctype="multipart/form-data" class="avatar-form">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="avatar">
+
+                    <div class="avatar-form__preview">
+                      <?php if (has_avatar($me)): ?>
+                        <img src="<?= e(avatar_url($me)) ?>" alt="Your profile photo"
+                             width="96" height="96">
+                      <?php else: ?>
+                        <span><?= e(initials($me['full_name'])) ?></span>
+                      <?php endif; ?>
+                    </div>
+
+                    <div class="avatar-form__fields">
+                      <label class="label" for="photo-input">
+                        <?= has_avatar($me) ? 'Replace your photo' : 'Choose a photo' ?>
+                      </label>
+                      <input class="input" type="file" id="photo-input" name="photo"
+                             accept="image/jpeg,image/png,image/gif,image/webp">
+                      <span class="hint">
+                        JPEG, PNG, GIF or WebP, up to <?= e(size_human(avatar_max_bytes())) ?>.
+                        A clear head-and-shoulders photo works best. Large pictures are
+                        resized for you.
+                      </span>
+
+                      <div class="btn-row mt-1">
+                        <button class="btn btn--sm" type="submit" data-busy="Uploading...">
+                          <?= icon('camera', 15) ?> Save photo
+                        </button>
+                        <?php if (has_avatar($me)): ?>
+                          <button class="btn btn--ghost btn--sm" type="submit" name="remove" value="1"
+                                  data-confirm="Remove your profile photo?">Remove</button>
+                        <?php endif; ?>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
               <form method="post" data-guard novalidate>
                 <?= csrf_field() ?>
 

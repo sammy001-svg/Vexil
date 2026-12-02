@@ -362,6 +362,54 @@ $completed  = (int) scalar('SELECT COUNT(*) FROM appointments WHERE user_id = ? 
       </div>
     </div>
 
+    <?php
+    // Who brought this donor in, and who they have brought in. Staff need
+    // both when a bonus is queried, and a referrer with a long list of
+    // never-enrolled sign-ups is worth a second look.
+    $refBy    = !empty($user['referred_by'])
+        ? one('SELECT id, full_name FROM users WHERE id = ?', array((int) $user['referred_by'])) : null;
+    $refStats = referral_stats($user['id']);
+    ?>
+    <?php if ($refBy || $refStats['total'] > 0 || has_avatar($user)): ?>
+      <div class="panel" style="margin-bottom:1.4rem">
+        <div class="panel__head"><h2>Referrals</h2></div>
+        <div class="panel__body">
+          <?php if (has_avatar($user)): ?>
+            <div style="display:flex;align-items:center;gap:.9rem;margin-bottom:1rem">
+              <img src="<?= e(avatar_url($user)) ?>" alt="" width="56" height="56"
+                   style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">
+              <span class="muted" style="font-size:.85rem">Photo supplied by the donor.</span>
+            </div>
+          <?php endif; ?>
+
+          <dl class="definition">
+            <dt>Referred by</dt>
+            <dd>
+              <?php if ($refBy): ?>
+                <a href="<?= e(url('admin/donor.php?id=' . (int) $refBy['id'])) ?>"><?= e($refBy['full_name']) ?></a>
+                <?= !empty($user['referral_qualified_at'])
+                      ? badge('approved', 'earning since ' . e(fmt_date($user['referral_qualified_at'], 'j M Y')))
+                      : badge('pending', 'not yet qualified') ?>
+              <?php else: ?>
+                <span class="muted">Nobody &mdash; signed up directly</span>
+              <?php endif; ?>
+            </dd>
+            <dt>Their code</dt>
+            <dd class="mono-sm"><?= e($user['referral_code'] !== null ? $user['referral_code'] : 'not generated yet') ?></dd>
+            <dt>People they referred</dt>
+            <dd>
+              <?= (int) $refStats['total'] ?>
+              <?php if ($refStats['total'] > 0): ?>
+                (<?= (int) $refStats['qualified'] ?> enrolled)
+              <?php endif; ?>
+            </dd>
+            <dt>Bonuses earned</dt>
+            <dd><strong><?= e(money($refStats['earned'])) ?></strong></dd>
+          </dl>
+        </div>
+      </div>
+    <?php endif; ?>
+
     <div class="panel" style="margin-bottom:1.4rem">
       <div class="panel__head"><h2>Donor status</h2></div>
       <div class="panel__body">

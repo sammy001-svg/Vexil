@@ -373,6 +373,93 @@
   }
 
   /* ----------------------------------------------- copy to clipboard ----- */
+  /* ---------------------------------------------------------------- modal --
+     The withdrawal dialog. The button that opens it is a real link to the
+     wallet page, so with JavaScript off nothing is lost - the same fields are
+     on that page. Here we intercept it and show the dialog in place.       */
+  /* Show only the fields the chosen method needs, and disable the hidden ones
+     so an empty M-Pesa box cannot fail validation for a bank payout. Used by
+     the dialog and by the same form inline on the wallet page. */
+  function syncWithdrawPanes(scope) {
+    var select = scope.querySelector('[data-withdraw-method]');
+    if (!select) { return; }
+    var wantsBank = select.value !== 'mpesa';
+
+    var panes = scope.querySelectorAll('[data-withdraw-pane]');
+    for (var i = 0; i < panes.length; i++) {
+      var isBank = panes[i].getAttribute('data-withdraw-pane') === 'bank';
+      var show = isBank ? wantsBank : !wantsBank;
+      panes[i].hidden = !show;
+
+      var fields = panes[i].querySelectorAll('input, select');
+      for (var j = 0; j < fields.length; j++) {
+        fields[j].disabled = !show;
+      }
+    }
+  }
+
+  /* The same switch, for every withdrawal form on the page that is not the
+     dialog - that is, the inline one on the wallet page. */
+  function initWithdrawForms() {
+    var selects = document.querySelectorAll('[data-withdraw-method]');
+    for (var i = 0; i < selects.length; i++) {
+      (function (select) {
+        var scope = select.closest ? select.closest('form') : null;
+        if (!scope) { return; }
+        select.addEventListener('change', function () { syncWithdrawPanes(scope); });
+        syncWithdrawPanes(scope);
+      }(selects[i]));
+    }
+  }
+
+  function initWithdrawModal() {
+    var modal = document.getElementById('withdraw-modal');
+    if (!modal) { return; }
+
+    var lastFocused = null;
+
+    function openModal(ev) {
+      if (ev) { ev.preventDefault(); }
+      lastFocused = document.activeElement;
+      modal.hidden = false;
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('modal-open');
+
+      // Focus the first thing someone would actually fill in.
+      var first = modal.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled])');
+      if (first) { try { first.focus(); } catch (e) {} }
+      syncPanes();
+    }
+
+    function closeModal() {
+      modal.hidden = true;
+      modal.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('modal-open');
+      if (lastFocused && lastFocused.focus) { try { lastFocused.focus(); } catch (e) {} }
+    }
+
+    function syncPanes() { syncWithdrawPanes(modal); }
+
+    document.addEventListener('click', function (ev) {
+      var open = ev.target.closest ? ev.target.closest('[data-withdraw-open]') : null;
+      if (open) { openModal(ev); return; }
+
+      var close = ev.target.closest ? ev.target.closest('[data-modal-close]') : null;
+      if (close && modal.contains(close)) { ev.preventDefault(); closeModal(); }
+    });
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && !modal.hidden) { closeModal(); }
+    });
+
+    var method = modal.querySelector('[data-withdraw-method]');
+    if (method) { method.addEventListener('change', syncPanes); }
+    syncPanes();
+
+    // Arriving at the wallet from the sidebar button opens it straight away.
+    if (window.location.hash === '#withdraw') { openModal(null); }
+  }
+
   function initCopy() {
     document.addEventListener('click', function (ev) {
       var btn = ev.target.closest ? ev.target.closest('[data-copy]') : null;
@@ -429,5 +516,7 @@
     initTilt();
     initCountUp();
     initCopy();
+    initWithdrawForms();
+    initWithdrawModal();
   });
 }());

@@ -24,6 +24,18 @@ if ($preselect !== '') {
 }
 $chosen = isset($_SESSION['intended_category']) ? category_find($_SESSION['intended_category']) : null;
 
+// A referral code arrives on the link and has to survive the form being
+// re-rendered with errors, so it is held in the session rather than a hidden
+// field - a hidden field is editable, and this one decides who gets paid.
+$refCode = query('ref', '');
+if ($refCode !== '') {
+    $refBy = referral_find($refCode);
+    if ($refBy) {
+        $_SESSION['referred_by_code'] = referral_code($refBy);
+    }
+}
+$referrer = isset($_SESSION['referred_by_code']) ? referral_find($_SESSION['referred_by_code']) : null;
+
 $errors = array();
 $form   = array(
     'full_name' => '', 'email' => '', 'phone' => '', 'dob' => '',
@@ -106,6 +118,11 @@ if (is_post()) {
                 'has_logged_in' => 0,
             ));
 
+            if ($referrer) {
+                referral_attach($userId, $_SESSION['referred_by_code']);
+                unset($_SESSION['referred_by_code']);
+            }
+
             $user = one('SELECT * FROM users WHERE id = ?', array($userId));
 
             notify($userId, 'Welcome to Vexil',
@@ -169,6 +186,14 @@ require_once __DIR__ . '/includes/header.php';
       <?php if ($errors): ?>
         <div class="alert alert--error">
           <strong>Please check the highlighted fields.</strong>
+        </div>
+      <?php endif; ?>
+
+      <?php if ($referrer): ?>
+        <div class="callout callout--ok mb-2">
+          <strong><?= e(explode(' ', $referrer['full_name'])[0]) ?> referred you.</strong>
+          Nothing changes for you &mdash; your compensation is exactly the same either way.
+          They earn a bonus from Vexil once you are enrolled.
         </div>
       <?php endif; ?>
 

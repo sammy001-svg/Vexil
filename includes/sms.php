@@ -623,6 +623,19 @@ function sms_text_payout_rejected($amountUsd, $reference)
         sms_brand(), $reference, $amountUsd);
 }
 
+function sms_text_referral_qualified($firstName, $percent)
+{
+    return sprintf('%s: %s has joined and paid their registration fee. You now earn %d%% of '
+        . 'everything they are paid. Track it in your dashboard.',
+        sms_brand(), $firstName, (int) $percent);
+}
+
+function sms_text_referral_bonus($amountUsd, $firstName)
+{
+    return sprintf('%s: Referral bonus %s added to your balance from %s latest collection.',
+        sms_brand(), $amountUsd, $firstName . "'s");
+}
+
 /**
  * Shillings for an SMS body. Accepts an int, a numeric string, or an already
  * formatted "KES 5,000", because a caller passing the display form is an easy

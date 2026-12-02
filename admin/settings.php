@@ -40,6 +40,10 @@ $fields = array(
         'sms_on_payment'     => array('On fee payments, withdrawals and payouts', 'toggle'),
         'sms_on_reminder'    => array('Reminder before a booked session', 'toggle'),
     ),
+    'Referral programme' => array(
+        'referrals_open'   => array('Referral programme open', 'toggle'),
+        'referral_percent' => array('Bonus to the referrer, as a percentage', 'number'),
+    ),
     'Session reminders' => array(
         'sms_reminder_days' => array('Send the reminder this many days ahead', 'number'),
     ),
@@ -57,7 +61,9 @@ if (is_post()) {
                 $cents = (int) round(((float) str_replace(',', '', input($key))) * 100);
                 setting_set('min_payout_cents', max(0, $cents));
             } elseif ($meta[1] === 'number') {
-                setting_set($key, max(0, min(30, (int) input($key))));
+                // Reminder days top out at 30; a percentage at 100.
+                $cap = $key === 'referral_percent' ? 100 : 30;
+                setting_set($key, max(0, min($cap, (int) input($key))));
             } else {
                 setting_set($key, input($key));
             }
@@ -78,6 +84,8 @@ foreach ($fields as $group) {
             $values[$key] = number_format(((int) setting('min_payout_cents', 5000)) / 100, 2, '.', '');
         } elseif ($key === 'sms_reminder_days') {
             $values[$key] = (string) (int) setting('sms_reminder_days', 2);
+        } elseif ($key === 'referral_percent') {
+            $values[$key] = (string) (int) setting('referral_percent', 15);
         } else {
             $values[$key] = setting($key, '');
         }
@@ -114,11 +122,22 @@ foreach ($fields as $group) {
                 <?php elseif ($meta[1] === 'number'): ?>
                   <label class="label" for="<?= e($key) ?>"><?= e($meta[0]) ?></label>
                   <input class="input" type="number" id="<?= e($key) ?>" name="<?= e($key) ?>"
-                         min="0" max="30" step="1" value="<?= e($values[$key]) ?>" style="max-width:9rem">
-                  <span class="hint">
-                    Set to <strong>0</strong> to stop sending reminders. Reminders only go out when
-                    <code>cron/send-reminders.php</code> is scheduled &mdash; see the panel on the right.
-                  </span>
+                         min="0" max="<?= $key === 'referral_percent' ? 100 : 30 ?>" step="1"
+                         value="<?= e($values[$key]) ?>" style="max-width:9rem">
+                  <?php if ($key === 'referral_percent'): ?>
+                    <span class="hint">
+                      What a referrer earns from every payment made to someone they brought in,
+                      for as long as that donor keeps donating. <strong>Vexil pays this</strong>
+                      &mdash; the referred donor's own compensation is never reduced, so the cost
+                      sits on your margin. Changing it affects future bonuses only; what has
+                      already been credited stands. <strong>0</strong> closes the programme.
+                    </span>
+                  <?php else: ?>
+                    <span class="hint">
+                      Set to <strong>0</strong> to stop sending reminders. Reminders only go out when
+                      <code>cron/send-reminders.php</code> is scheduled &mdash; see the panel on the right.
+                    </span>
+                  <?php endif; ?>
 
                 <?php elseif ($meta[1] === 'money'): ?>
                   <label class="label" for="<?= e($key) ?>"><?= e($meta[0]) ?></label>

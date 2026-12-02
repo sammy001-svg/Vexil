@@ -189,6 +189,13 @@ function application_activate($appId)
         'id = ?', array((int) $app['user_id']));
 
     application_announce($appId);
+
+    // The fee has settled and the application is in the queue, which is the
+    // point at which a referral becomes payable. Doing it here rather than on
+    // registration is what stops bonuses being farmed from accounts that sign
+    // up and go no further.
+    referral_qualify((int) $app['user_id']);
+
     audit('application.activated', 'application', $appId);
     return true;
 }
@@ -499,6 +506,16 @@ function appointment_set_status($apptId, $status, $notes = null)
         q('UPDATE transactions SET status = "available", updated_at = UTC_TIMESTAMP()
             WHERE appointment_id = ? AND status = "pending" AND direction = "credit"',
             array((int) $apptId));
+
+        $credit = one('SELECT * FROM transactions
+                        WHERE appointment_id = ? AND direction = "credit" AND kind = "session"
+                        ORDER BY id LIMIT 1', array((int) $apptId));
+
+        // Whoever referred this donor earns their share of it. Funded by
+        // Vexil: the credit above is not reduced by a single cent.
+        if ($credit) {
+            referral_pay_bonus((int) $credit['id']);
+        }
 
         $amount = (int) scalar('SELECT amount_cents FROM transactions WHERE appointment_id = ? LIMIT 1',
             array((int) $apptId), 0);

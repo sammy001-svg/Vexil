@@ -752,7 +752,58 @@ function mail_payout_rejected(array $user, array $payout, $reason = '')
         array('to_name' => $user['full_name'], 'template' => 'payout_rejected'));
 }
 
-/** 15. Free-form message composed by an administrator. */
+/** 15. A referral has paid its registration fee and now earns the referrer. */
+function mail_referral_qualified(array $user, array $referred, $percent)
+{
+    $first = explode(' ', $referred['full_name'])[0];
+
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p><strong>' . e($first) . '</strong> joined Vexil using your referral link, has '
+      . 'completed their application and has paid their registration fee. Your referral is '
+      . 'now active.</p>'
+      . mail_detail_rows(array(
+            'Who'        => $first,
+            'Joined'     => fmt_date($referred['created_at'], 'j F Y'),
+            'You earn'   => $percent . '% of every payment they receive',
+        ))
+      . '<p>From their first approved collection onwards, ' . (int) $percent . '% of whatever '
+      . 'they are paid is added to your balance. It is paid by Vexil on top of their '
+      . 'compensation &mdash; <strong>nothing is taken from them</strong>, and what they earn '
+      . 'is exactly what they would have earned without you.</p>'
+      . '<p>There is no cap and no end date. Keep sharing your link.</p>';
+
+    return send_mail($user['email'], 'Your referral is now earning',
+        mail_layout('Referral confirmed', $body,
+            array('text' => 'See your referrals', 'url' => url('account/referrals.php'))),
+        array('to_name' => $user['full_name'], 'template' => 'referral_qualified'));
+}
+
+/** 16. A referral bonus has been credited. */
+function mail_referral_bonus(array $user, array $earner, $amountCents, $percent, array $bal)
+{
+    $first = explode(' ', $earner['full_name'])[0];
+
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>' . e($first) . ' completed a collection, so your referral bonus has been added '
+      . 'to your balance.</p>'
+      . mail_detail_rows(array(
+            'Bonus'              => money($amountCents),
+            'Your share'         => $percent . '% of their compensation',
+            'From'               => $first,
+            'Available to withdraw' => money($bal['available']),
+        ))
+      . '<p>This is yours to withdraw now, on the same terms as your own compensation. '
+      . e($first) . ' was paid in full &mdash; the bonus comes from Vexil, not from them.</p>';
+
+    return send_mail($user['email'], 'Referral bonus: ' . money($amountCents) . ' added',
+        mail_layout('Referral bonus earned', $body,
+            array('text' => 'Open your wallet', 'url' => url('account/wallet.php'))),
+        array('to_name' => $user['full_name'], 'template' => 'referral_bonus'));
+}
+
+/** 17. Free-form message composed by an administrator. */
 function mail_custom(array $user, $subject, $messageText)
 {
     $body = '<p>Hello ' . e($user['full_name']) . ',</p>' . '<p>' . nl2br(e($messageText)) . '</p>';

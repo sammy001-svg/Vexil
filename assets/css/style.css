@@ -804,6 +804,33 @@ legend {
   display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 1.02rem; letter-spacing: .02em;
 }
+.donor-card__avatar.has-photo { background-color: rgba(255,255,255,.14); }
+.donor-card__avatar img {
+  width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block;
+}
+
+/* The avatar doubles as the way in to changing it, so it needs to look
+   pressable without shouting. The camera badge only appears on hover and on
+   keyboard focus, and is always there on touch, where there is no hover. */
+a.donor-card__avatar {
+  position: relative; text-decoration: none; overflow: visible;
+  transition: transform .16s ease;
+}
+a.donor-card__avatar:hover { transform: translateY(-1px); }
+.donor-card__avatar-edit {
+  position: absolute; right: -3px; bottom: -3px;
+  width: 19px; height: 19px; border-radius: 50%;
+  background-color: var(--primary); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--navy);
+  opacity: 0; transition: opacity .16s ease;
+}
+a.donor-card__avatar:hover .donor-card__avatar-edit,
+a.donor-card__avatar:focus-visible .donor-card__avatar-edit { opacity: 1; }
+@media (hover: none) {
+  .donor-card__avatar-edit { opacity: 1; }
+}
+
 .donor-card__who { min-width: 0; }
 .donor-card__name {
   color: #fff; font-weight: 650; font-size: .97rem; line-height: 1.25;
@@ -1575,6 +1602,178 @@ h1, h2 { letter-spacing: -.025em; }
 .cflow__body strong { display: block; color: var(--navy); font-weight: 650; }
 .cflow__note { display: block; margin-top: .22rem; color: var(--muted); font-size: .84rem; }
 .cflow__note em { font-style: normal; font-weight: 650; color: var(--body); }
+
+/* --- Sidebar: prompt, balances, referrals ---------------------------------
+   These sit under the donor card on every portal page, so they are the first
+   thing seen on a phone, where the sidebar stacks above the content.        */
+.side-prompt {
+  display: flex; gap: .65rem; align-items: flex-start;
+  margin-top: .8rem; padding: .75rem .85rem;
+  background-color: var(--warn-bg); border: 1px solid #EFDFBC;
+  border-radius: var(--radius); text-decoration: none; color: var(--ink);
+  font-size: .85rem; line-height: 1.45;
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.side-prompt:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.side-prompt__icon { flex: none; color: var(--warn); margin-top: .1rem; }
+.side-prompt strong { display: block; color: var(--navy); }
+.side-prompt__note { display: block; color: var(--body); margin-top: .1rem; }
+
+.side-money {
+  margin-top: .8rem; padding: .85rem;
+  background-color: var(--bg); border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.side-money__row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .7rem; }
+.side-money__cell {
+  padding: .5rem .6rem; border-radius: var(--radius-sharp, 4px);
+  background-color: var(--bg-alt); border-left: 3px solid var(--warn);
+}
+.side-money__cell--ok { border-left-color: var(--ok); }
+.side-money__label {
+  display: block; font-family: var(--mono); font-size: .6rem;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+}
+.side-money__value {
+  display: block; margin-top: .15rem; font-size: 1.02rem; font-weight: 700;
+  color: var(--navy); letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+}
+.side-money__note { display: block; margin-top: .05rem; font-size: .68rem; color: var(--muted); }
+.side-money__hint { margin: .5rem 0 0; font-size: .76rem; color: var(--muted); text-align: center; }
+
+.side-ref {
+  margin-top: .8rem; padding: .85rem;
+  background-color: var(--bg); border: 1px solid var(--line);
+  border-top: 3px solid var(--gold); border-radius: var(--radius);
+}
+.side-ref__head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.side-ref__title {
+  display: inline-flex; align-items: center; gap: .4rem;
+  font-weight: 650; font-size: .88rem; color: var(--navy);
+}
+.side-ref__pct {
+  font-family: var(--mono); font-weight: 700; font-size: .82rem;
+  color: var(--gold); background-color: #FBF6E9;
+  padding: .1rem .4rem; border-radius: 3px;
+}
+.side-ref__pitch { margin: .45rem 0 .6rem; font-size: .8rem; line-height: 1.45; color: var(--body); }
+.side-ref__code {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .45rem .6rem; background-color: var(--bg-alt);
+  border: 1px dashed var(--line); border-radius: var(--radius-sharp, 4px);
+}
+.side-ref__code code {
+  font-family: var(--mono); font-weight: 700; font-size: .9rem;
+  color: var(--navy); letter-spacing: .06em;
+}
+.side-ref__code .copy-btn { color: var(--primary); opacity: 1; }
+.side-ref__code .copy-btn:hover { background-color: var(--primary-100); }
+.side-ref__stats {
+  display: flex; flex-wrap: wrap; gap: .25rem .8rem;
+  margin-top: .6rem; font-size: .76rem; color: var(--muted);
+}
+.side-ref__stats strong { color: var(--navy); }
+.side-ref__more {
+  display: inline-block; margin-top: .6rem; font-size: .8rem; font-weight: 600;
+}
+
+/* --- Referral page -------------------------------------------------------- */
+.ref-link { display: flex; gap: .5rem; align-items: stretch; }
+.ref-link .input { flex: 1 1 auto; min-width: 0; }
+.ref-link .btn { flex: none; }
+.ref-code {
+  display: inline-flex; align-items: center; gap: .8rem;
+  padding: .5rem .8rem; background-color: var(--bg-alt);
+  border: 1px dashed var(--line); border-radius: var(--radius);
+}
+.ref-code code {
+  font-family: var(--mono); font-weight: 700; font-size: 1.1rem;
+  letter-spacing: .1em; color: var(--navy);
+}
+.ref-code .copy-btn { color: var(--primary); opacity: 1; }
+
+/* --- Profile photo form --------------------------------------------------- */
+.avatar-form { display: flex; gap: 1.1rem; align-items: flex-start; }
+.avatar-form__preview {
+  flex: none; width: 96px; height: 96px; border-radius: 50%;
+  background-color: var(--navy); color: #fff; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.9rem; font-weight: 700;
+  box-shadow: 0 4px 12px -6px rgba(12, 43, 62, .5);
+}
+.avatar-form__preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar-form__fields { flex: 1 1 auto; min-width: 0; }
+
+@media (max-width: 560px) {
+  .avatar-form { flex-direction: column; align-items: center; text-align: center; }
+  .avatar-form__fields { width: 100%; text-align: left; }
+  .ref-link { flex-direction: column; }
+  .ref-link .btn { width: 100%; }
+}
+
+/* --- Modal ----------------------------------------------------------------
+   Used by the withdrawal dialog. Fixed, scroll-locked, and on a phone it
+   rises from the bottom as a sheet, because a centred box with a keyboard
+   open leaves the fields under the keyboard.                               */
+.modal { position: fixed; inset: 0; z-index: 120; display: flex; }
+.modal[hidden] { display: none; }
+.modal__scrim { position: absolute; inset: 0; background-color: rgba(12, 43, 62, .55); }
+.modal__panel {
+  position: relative; margin: auto;
+  width: min(34rem, calc(100% - 2rem)); max-height: calc(100vh - 3rem);
+  display: flex; flex-direction: column;
+  background-color: var(--bg); border-radius: var(--radius-lg);
+  box-shadow: 0 24px 60px -16px rgba(12, 43, 62, .55);
+  animation: modal-in .18s ease-out;
+}
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal__panel { animation: none; }
+}
+.modal__head {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 1rem 1.2rem; border-bottom: 1px solid var(--line);
+}
+.modal__title { margin: 0; font-size: 1.05rem; color: var(--navy); }
+.modal__x {
+  background: none; border: 0; font-size: 1.5rem; line-height: 1;
+  color: var(--muted); cursor: pointer; padding: 0 .2rem; border-radius: 4px;
+}
+.modal__x:hover { color: var(--ink); background-color: var(--bg-alt); }
+.modal__body { padding: 1.1rem 1.2rem; overflow-y: auto; }
+.modal__foot {
+  display: flex; gap: .6rem; justify-content: flex-end;
+  padding: .9rem 1.2rem; border-top: 1px solid var(--line);
+  background-color: var(--bg-tint); border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.modal__figure {
+  padding: .85rem 1rem; margin-bottom: 1rem;
+  background-color: var(--primary-100); border: 1px solid var(--primary-200);
+  border-radius: var(--radius);
+}
+.modal__figure-label {
+  display: block; font-family: var(--mono); font-size: .62rem;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--primary-700);
+}
+.modal__figure-value {
+  display: block; margin-top: .2rem; font-size: 1.6rem; font-weight: 800;
+  color: var(--navy); letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+}
+.modal__figure-note { display: block; margin-top: .3rem; font-size: .8rem; color: var(--body); }
+
+body.modal-open { overflow: hidden; }
+
+@media (max-width: 560px) {
+  .modal__panel {
+    margin: auto 0 0; width: 100%; max-height: 92vh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  .modal__foot { border-radius: 0; }
+  .modal__foot .btn { flex: 1 1 0; }
+}
 
 /* --- Copy-to-clipboard ---------------------------------------------------- */
 .copy-btn {
