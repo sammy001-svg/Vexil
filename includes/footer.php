@@ -4,6 +4,25 @@ $siteName = setting('site_name', APP_NAME);
 ?>
 </main>
 
+<?php if (function_exists('in_portal') && in_portal()): ?>
+<!-- A one-line footer. The full brochure footer, with its offices and its
+     programme links, is 400 pixels of nothing a donor in their account
+     needs; on a phone it was longer than the page above it. -->
+<footer class="pfoot">
+  <div class="pfoot__inner">
+    <span>&copy; <?= date('Y') ?> <?= e(APP_LEGAL_NAME) ?></span>
+    <nav aria-label="Legal">
+      <a href="<?= e(url('privacy.php')) ?>">Privacy</a>
+      <a href="<?= e(url('terms.php')) ?>">Donor terms</a>
+      <a href="<?= e(url('contact.php')) ?>">Help</a>
+    </nav>
+    <span class="pfoot__flags" title="United States company, Kenyan collection suite">
+      <img src="<?= e(asset('img/flags/us.svg')) ?>" alt="United States" width="20" height="13">
+      <img src="<?= e(asset('img/flags/ke.svg')) ?>" alt="Kenya" width="20" height="13">
+    </span>
+  </div>
+</footer>
+<?php else: ?>
 <footer class="site-footer">
   <div class="wrap">
     <div class="footer-grid">
@@ -82,6 +101,7 @@ $siteName = setting('site_name', APP_NAME);
     </div>
   </div>
 </footer>
+<?php endif; ?>
 
 <?php require __DIR__ . '/appbar.php'; ?>
 

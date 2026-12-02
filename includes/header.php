@@ -14,6 +14,12 @@ $pageDescription = isset($pageDescription) ? $pageDescription
 $bodyClass       = isset($bodyClass) ? $bodyClass : '';
 $siteName        = setting('site_name', APP_NAME);
 $me              = current_user();
+$portal          = in_portal();
+
+if ($portal) {
+    $bodyClass = trim($bodyClass . ' is-portal page-' . preg_replace('/[^a-z0-9]+/', '-',
+        strtolower(pathinfo(current_page(), PATHINFO_FILENAME))));
+}
 ?><!doctype html>
 <html lang="en">
 <head>
@@ -22,7 +28,7 @@ $me              = current_user();
 <title><?= e($pageTitle) ?> | <?= e($siteName) ?></title>
 <meta name="description" content="<?= e($pageDescription) ?>">
 <meta name="theme-color" content="#0C2B3E">
-<meta name="robots" content="index, follow">
+<meta name="robots" content="<?= $portal ? 'noindex, nofollow' : 'index, follow' ?>">
 <meta property="og:site_name" content="<?= e($siteName) ?>">
 <meta property="og:title" content="<?= e($pageTitle) ?>">
 <meta property="og:description" content="<?= e($pageDescription) ?>">
@@ -37,6 +43,65 @@ $me              = current_user();
 </head>
 <body<?= $bodyClass !== '' ? ' class="' . e($bodyClass) . '"' : '' ?>>
 <a class="skip-link" href="#main">Skip to main content</a>
+
+<?php if ($portal):
+    $ptUnread = notifications_unread_count($me['id']);
+    $ptFirst  = explode(' ', trim($me['full_name']))[0];
+?>
+<!-- ======================================================= portal chrome ==
+     A signed-in donor gets an application bar, not the brochure site's
+     header: their account, their alerts, and a way out. The public site is
+     one link away for anyone who wants it. -->
+<header class="ptop">
+  <div class="ptop__inner">
+    <a class="ptop__brand" href="<?= e(url('account/')) ?>" aria-label="<?= e($siteName) ?> donor portal home">
+      <img src="<?= e(asset('img/logo.svg')) ?>" alt="" width="30" height="30">
+      <span class="ptop__name"><?= e($siteName) ?></span>
+      <span class="ptop__tag">Donor portal</span>
+    </a>
+
+    <div class="ptop__actions">
+      <a class="ptop__site" href="<?= e(url('index.php')) ?>">Main website</a>
+
+      <a class="ptop__icon<?= current_page() === 'notifications.php' ? ' is-active' : '' ?>"
+         href="<?= e(url('account/notifications.php')) ?>"
+         aria-label="Notifications<?= $ptUnread ? ', ' . (int) $ptUnread . ' unread' : '' ?>">
+        <?= icon('bell', 19) ?>
+        <?php if ($ptUnread > 0): ?>
+          <span class="ptop__count"><?= $ptUnread > 9 ? '9+' : (int) $ptUnread ?></span>
+        <?php endif; ?>
+      </a>
+
+      <details class="ptop__menu" data-dismiss-outside>
+        <summary aria-label="Account menu">
+          <span class="ptop__avatar">
+            <?php if (has_avatar($me)): ?>
+              <img src="<?= e(avatar_url($me)) ?>" alt="" width="32" height="32">
+            <?php else: ?>
+              <?= e(initials($me['full_name'])) ?>
+            <?php endif; ?>
+          </span>
+          <span class="ptop__who"><?= e($ptFirst) ?></span>
+          <svg class="ptop__chev" width="12" height="12" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <div class="ptop__drop" role="menu">
+          <div class="ptop__drop-head">
+            <strong><?= e($me['full_name']) ?></strong>
+            <span><?= e($me['email']) ?></span>
+            <code><?= e(donor_ref($me)) ?></code>
+          </div>
+          <a role="menuitem" href="<?= e(url('account/profile.php')) ?>"><?= icon('user', 16) ?> My details</a>
+          <a role="menuitem" href="<?= e(url('account/security.php')) ?>"><?= icon('lock', 16) ?> Security</a>
+          <a role="menuitem" href="<?= e(url('account/referrals.php')) ?>"><?= icon('users', 16) ?> Refer a friend</a>
+          <a role="menuitem" href="<?= e(url('contact.php')) ?>"><?= icon('info', 16) ?> Contact your coordinator</a>
+          <a role="menuitem" class="ptop__drop-out" href="<?= e(url('logout.php')) ?>"><?= icon('login', 16) ?> Sign out</a>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+<?php else: ?>
 
 <!-- Utility strip: both national presences -->
 <div class="topbar">
@@ -122,5 +187,6 @@ $me              = current_user();
     </div>
   </div>
 </header>
+<?php endif; ?>
 
 <main id="main">

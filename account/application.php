@@ -182,7 +182,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="panel mt-2">
               <div class="panel__head"><h2>Previous applications</h2></div>
               <div class="table-wrap">
-                <table class="table">
+                <table class="table table--stack">
                   <thead><tr><th>Reference</th><th>Category</th><th>Submitted</th><th>Status</th></tr></thead>
                   <tbody>
                     <?php foreach (array_slice($history, 1) as $h): ?>

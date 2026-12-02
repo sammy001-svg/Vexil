@@ -35,7 +35,10 @@ $rows = all(
 
 $sumPending = (int) scalar('SELECT COALESCE(SUM(amount_cents),0) FROM transactions WHERE status = "pending" AND direction = "credit"', array(), 0);
 $sumAvail   = (int) scalar('SELECT COALESCE(SUM(CASE WHEN direction = "credit" THEN amount_cents ELSE -amount_cents END),0) FROM transactions WHERE status = "available"', array(), 0);
-$sumPaid    = (int) scalar('SELECT COALESCE(SUM(amount_cents),0) FROM transactions WHERE status = "paid"', array(), 0);
+// Money that has left: payout debits, plus any credits an older install marked paid.
+$sumPaid    = (int) scalar('SELECT COALESCE(SUM(amount_cents),0) FROM transactions
+                             WHERE (direction = "debit" AND kind = "payout" AND status = "available")
+                                OR (direction = "credit" AND status = "paid")', array(), 0);
 $focusUser  = $userId ? one('SELECT full_name, username FROM users WHERE id = ?', array($userId)) : null;
 ?>
 

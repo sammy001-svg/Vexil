@@ -144,7 +144,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
           <?php else: ?>
             <div class="table-wrap">
-              <table class="table">
+              <table class="table table--stack">
                 <thead>
                   <tr><th>Who</th><th>Joined</th><th>Status</th></tr>
                 </thead>
@@ -187,7 +187,7 @@ require_once __DIR__ . '/../includes/header.php';
               <a href="<?= e(url('account/wallet.php')) ?>" style="font-size:.85rem">Full ledger</a>
             </div>
             <div class="table-wrap">
-              <table class="table">
+              <table class="table table--stack">
                 <tbody>
                   <?php foreach ($bonusRows as $b): ?>
                     <tr>

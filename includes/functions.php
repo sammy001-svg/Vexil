@@ -111,6 +111,24 @@ function current_page()
     return basename(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '');
 }
 
+/**
+ * True on a donor portal page for a signed-in donor.
+ *
+ * The portal gets its own chrome - a slim top bar and a one-line footer -
+ * rather than the public site's. A signed-in donor managing their account
+ * should not be wading through "Donor Categories" and "How It Works" to do it.
+ */
+function in_portal()
+{
+    static $in = null;
+    if ($in !== null) {
+        return $in;
+    }
+    $script = strtr(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', chr(92), '/');
+    $u = function_exists('current_user') ? current_user() : null;
+    return $in = ($u && $u['role'] === 'user' && strpos($script, '/account/') !== false);
+}
+
 /** `active` when the given file is the current page. */
 function nav_active($file)
 {
@@ -627,15 +645,22 @@ function balances($userId)
             COALESCE(SUM(CASE WHEN status = "pending"   AND direction = "credit" THEN amount_cents ELSE 0 END),0) AS pending,
             COALESCE(SUM(CASE WHEN status = "available" AND direction = "credit" THEN amount_cents ELSE 0 END),0) AS credited,
             COALESCE(SUM(CASE WHEN status = "available" AND direction = "debit"  THEN amount_cents ELSE 0 END),0) AS held,
-            COALESCE(SUM(CASE WHEN status = "paid"      AND direction = "credit" THEN amount_cents ELSE 0 END),0) AS paid,
+            COALESCE(SUM(CASE WHEN status = "available" AND direction = "debit" AND kind = "payout"
+                              THEN amount_cents ELSE 0 END),0) AS withdrawn,
+            COALESCE(SUM(CASE WHEN status = "paid"      AND direction = "credit" THEN amount_cents ELSE 0 END),0) AS paid_legacy,
             COUNT(*) AS entries
          FROM transactions WHERE user_id = ?',
         array((int) $userId)
     );
 
+    // A payout is recorded as a debit of kind "payout" (see payout_mark_paid),
+    // and nothing ever marks a credit as "paid". Counting only paid credits
+    // made "Paid out" read $0.00 for every donor, and made "Lifetime" fall by
+    // the amount withdrawn the moment a withdrawal went through. Paid credits
+    // are still counted in case an older install recorded them that way.
     $pending   = (int) $row['pending'];
     $available = (int) $row['credited'] - (int) $row['held'];
-    $paid      = (int) $row['paid'];
+    $paid      = (int) $row['withdrawn'] + (int) $row['paid_legacy'];
 
     return array(
         'pending'   => $pending,

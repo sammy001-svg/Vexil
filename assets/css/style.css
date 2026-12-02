@@ -688,29 +688,6 @@ legend {
   border-radius: var(--radius-lg); overflow: hidden; position: sticky; top: 92px;
 }
 @media (max-width: 940px) { .side { position: static; } }
-.side__head { padding: 1.3rem; border-bottom: 1px solid var(--line); background-color: var(--bg-tint); }
-.side__avatar {
-  width: 46px; height: 46px; border-radius: 50%;
-  background-color: var(--navy); color: #fff;
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: 1.05rem; margin-bottom: .7rem;
-}
-.side__name { font-weight: 650; color: var(--ink); font-size: .97rem; line-height: 1.3; }
-.side__user { font-size: .82rem; color: var(--muted); }
-.side__nav { padding: .6rem; }
-.side__nav a {
-  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
-  padding: .62rem .75rem; border-radius: var(--radius);
-  color: var(--body); font-size: .915rem; font-weight: 550; text-decoration: none;
-}
-.side__nav a:hover { background-color: var(--bg-alt); color: var(--primary-700); text-decoration: none; }
-.side__nav a.is-active { background-color: var(--primary-100); color: var(--primary-700); font-weight: 650; }
-.side__nav .count {
-  background-color: var(--us-red); color: #fff; font-size: .7rem; font-weight: 700;
-  min-width: 19px; height: 19px; border-radius: 10px;
-  display: inline-flex; align-items: center; justify-content: center; padding: 0 5px;
-}
-.side__foot { padding: .9rem 1.3rem 1.2rem; border-top: 1px solid var(--line); }
 
 .portal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1.4rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
 .portal-head h1 { font-size: 1.6rem; margin-bottom: .25rem; }
@@ -794,81 +771,6 @@ legend {
 .auth__aside { margin-top: 1.4rem; text-align: center; font-size: .84rem; color: var(--muted); }
 
 /* ===================== DONOR PORTAL - IDENTITY & CHROME ================== */
-
-/* --- Donor identity card in the sidebar --------------------------------- */
-.donor-card { background-color: var(--navy); color: #BFD2DE; padding: 1.3rem; }
-.donor-card__top { display: flex; align-items: center; gap: .8rem; margin-bottom: 1rem; }
-.donor-card__avatar {
-  width: 46px; height: 46px; flex: none; border-radius: 50%;
-  background-color: #fff; color: var(--navy);
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: 1.02rem; letter-spacing: .02em;
-}
-.donor-card__avatar.has-photo { background-color: rgba(255,255,255,.14); }
-.donor-card__avatar img {
-  width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block;
-}
-
-/* The avatar doubles as the way in to changing it, so it needs to look
-   pressable without shouting. The camera badge only appears on hover and on
-   keyboard focus, and is always there on touch, where there is no hover. */
-a.donor-card__avatar {
-  position: relative; text-decoration: none; overflow: visible;
-  transition: transform .16s ease;
-}
-a.donor-card__avatar:hover { transform: translateY(-1px); }
-.donor-card__avatar-edit {
-  position: absolute; right: -3px; bottom: -3px;
-  width: 19px; height: 19px; border-radius: 50%;
-  background-color: var(--primary); color: #fff;
-  display: flex; align-items: center; justify-content: center;
-  border: 2px solid var(--navy);
-  opacity: 0; transition: opacity .16s ease;
-}
-a.donor-card__avatar:hover .donor-card__avatar-edit,
-a.donor-card__avatar:focus-visible .donor-card__avatar-edit { opacity: 1; }
-@media (hover: none) {
-  .donor-card__avatar-edit { opacity: 1; }
-}
-
-.donor-card__who { min-width: 0; }
-.donor-card__name {
-  color: #fff; font-weight: 650; font-size: .97rem; line-height: 1.25;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.donor-card__handle { font-size: .8rem; color: #8FA9BA; }
-
-.donor-card__id {
-  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
-  background-color: rgba(255,255,255,.07);
-  border: 1px solid rgba(255,255,255,.12);
-  border-radius: var(--radius); padding: .6rem .75rem; margin-bottom: .8rem;
-}
-.donor-card__id-label {
-  font-size: .62rem; font-weight: 700; letter-spacing: .13em;
-  text-transform: uppercase; color: #7D9AAC; display: block;
-}
-.donor-card__id-value {
-  font-family: "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: .94rem; color: #fff; letter-spacing: .04em; margin-top: .15rem; display: block;
-}
-.donor-card__flags { display: flex; gap: .3rem; }
-.donor-card__flags .flag { width: 22px; height: 15px; border-color: rgba(255,255,255,.35); }
-
-.donor-card__tier {
-  border-top: 1px solid rgba(255,255,255,.12);
-  padding-top: .8rem; display: flex; align-items: baseline; justify-content: space-between; gap: .5rem;
-}
-.donor-card__tier-name { color: #fff; font-size: .9rem; font-weight: 600; }
-.donor-card__tier-rate { font-size: .82rem; color: #8FA9BA; white-space: nowrap; }
-
-/* --- Grouped sidebar navigation ----------------------------------------- */
-.side__group {
-  padding: .95rem .78rem .3rem;
-  font-size: .64rem; font-weight: 700; letter-spacing: .14em;
-  text-transform: uppercase; color: var(--muted);
-}
-.side__group:first-child { padding-top: .4rem; }
 
 /* --- Consistent portal page header -------------------------------------- */
 .phead { margin-bottom: 1.5rem; }
@@ -981,29 +883,6 @@ a.donor-card__avatar:focus-visible .donor-card__avatar-edit { opacity: 1; }
 }
 .statement__note { font-size: .82rem; color: var(--muted); margin-top: 1.8rem; }
 
-/* On small screens the sidebar becomes a compact identity strip plus a
-   horizontally scrolling tab bar, so it never buries the page content. */
-@media (max-width: 940px) {
-  .donor-card__tier { display: none; }
-  .donor-card { padding: 1rem 1.1rem; }
-  .donor-card__top { margin-bottom: .75rem; }
-  .donor-card__id { margin-bottom: .6rem; }
-
-  .side__nav {
-    display: flex; gap: .3rem; padding: .55rem;
-    overflow-x: auto; -webkit-overflow-scrolling: touch;
-    border-top: 1px solid var(--line);
-  }
-  .side__group { display: none; }
-  .side__nav a { flex: none; white-space: nowrap; padding: .55rem .8rem; }
-  .side__nav a .count { margin-left: .15rem; }
-
-  .side__foot { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
-  .side__foot .btn { flex: 1; min-width: 150px; }
-  .side__foot > div[style] { display: none; }
-  .side__foot p { width: 100%; margin-top: .2rem !important; }
-}
-
 @media (max-width: 620px) {
   .phead__title { font-size: 1.3rem; }
   .phead__bar { gap: .8rem; }
@@ -1044,19 +923,12 @@ a.donor-card__avatar:focus-visible .donor-card__avatar-edit { opacity: 1; }
   .site-header .wrap { min-height: 56px; gap: .75rem; }
   .header-actions { display: none; }
 
-  /* Sign out and account links move into the menu, which lets the portal
-     sidebar drop its footer and start the real content far sooner. */
+  /* Sign out and account links move into the menu. */
   .nav__sep {
     display: block; height: 1px; background-color: var(--line);
     margin: .45rem .5rem;
   }
-  .side__foot { display: none; }
-  .side__nav { border-bottom: 0; }
 
-  /* Tighter identity card so the page content is not pushed off screen. */
-  .donor-card__avatar { width: 40px; height: 40px; font-size: .92rem; }
-  .donor-card__id { padding: .5rem .65rem; }
-  .donor-card__id-value { font-size: .86rem; }
   .brand__mark { width: 32px; height: 32px; }
   .brand__name { font-size: 1.08rem; }
   .brand__sub  { font-size: .58rem; }
@@ -1234,10 +1106,10 @@ a.donor-card__avatar:focus-visible .donor-card__avatar-edit { opacity: 1; }
 .split > * { min-width: 0; }
 
 .panel, .panel__body, .card, .side, .tier > * { min-width: 0; }
-.stepper, .side__nav, .table-wrap { max-width: 100%; }
+.stepper, .pnav, .table-wrap { max-width: 100%; }
 
 /* Long unbroken strings (references, emails) must not push the layout out. */
-.donor-card__name, .donor-card__handle,
+.pid__name, .pid__handle,
 .notes__body, .table__sub, .person__meta { overflow-wrap: anywhere; }
 
 /* --- Page banners are shouting on a phone -------------------------------- */
@@ -1603,80 +1475,6 @@ h1, h2 { letter-spacing: -.025em; }
 .cflow__note { display: block; margin-top: .22rem; color: var(--muted); font-size: .84rem; }
 .cflow__note em { font-style: normal; font-weight: 650; color: var(--body); }
 
-/* --- Sidebar: prompt, balances, referrals ---------------------------------
-   These sit under the donor card on every portal page, so they are the first
-   thing seen on a phone, where the sidebar stacks above the content.        */
-.side-prompt {
-  display: flex; gap: .65rem; align-items: flex-start;
-  margin-top: .8rem; padding: .75rem .85rem;
-  background-color: var(--warn-bg); border: 1px solid #EFDFBC;
-  border-radius: var(--radius); text-decoration: none; color: var(--ink);
-  font-size: .85rem; line-height: 1.45;
-  transition: transform .16s ease, box-shadow .16s ease;
-}
-.side-prompt:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
-.side-prompt__icon { flex: none; color: var(--warn); margin-top: .1rem; }
-.side-prompt strong { display: block; color: var(--navy); }
-.side-prompt__note { display: block; color: var(--body); margin-top: .1rem; }
-
-.side-money {
-  margin-top: .8rem; padding: .85rem;
-  background-color: var(--bg); border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.side-money__row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .7rem; }
-.side-money__cell {
-  padding: .5rem .6rem; border-radius: var(--radius-sharp, 4px);
-  background-color: var(--bg-alt); border-left: 3px solid var(--warn);
-}
-.side-money__cell--ok { border-left-color: var(--ok); }
-.side-money__label {
-  display: block; font-family: var(--mono); font-size: .6rem;
-  letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
-}
-.side-money__value {
-  display: block; margin-top: .15rem; font-size: 1.02rem; font-weight: 700;
-  color: var(--navy); letter-spacing: -.02em; font-variant-numeric: tabular-nums;
-}
-.side-money__note { display: block; margin-top: .05rem; font-size: .68rem; color: var(--muted); }
-.side-money__hint { margin: .5rem 0 0; font-size: .76rem; color: var(--muted); text-align: center; }
-
-.side-ref {
-  margin-top: .8rem; padding: .85rem;
-  background-color: var(--bg); border: 1px solid var(--line);
-  border-top: 3px solid var(--gold); border-radius: var(--radius);
-}
-.side-ref__head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.side-ref__title {
-  display: inline-flex; align-items: center; gap: .4rem;
-  font-weight: 650; font-size: .88rem; color: var(--navy);
-}
-.side-ref__pct {
-  font-family: var(--mono); font-weight: 700; font-size: .82rem;
-  color: var(--gold); background-color: #FBF6E9;
-  padding: .1rem .4rem; border-radius: 3px;
-}
-.side-ref__pitch { margin: .45rem 0 .6rem; font-size: .8rem; line-height: 1.45; color: var(--body); }
-.side-ref__code {
-  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
-  padding: .45rem .6rem; background-color: var(--bg-alt);
-  border: 1px dashed var(--line); border-radius: var(--radius-sharp, 4px);
-}
-.side-ref__code code {
-  font-family: var(--mono); font-weight: 700; font-size: .9rem;
-  color: var(--navy); letter-spacing: .06em;
-}
-.side-ref__code .copy-btn { color: var(--primary); opacity: 1; }
-.side-ref__code .copy-btn:hover { background-color: var(--primary-100); }
-.side-ref__stats {
-  display: flex; flex-wrap: wrap; gap: .25rem .8rem;
-  margin-top: .6rem; font-size: .76rem; color: var(--muted);
-}
-.side-ref__stats strong { color: var(--navy); }
-.side-ref__more {
-  display: inline-block; margin-top: .6rem; font-size: .8rem; font-weight: 600;
-}
-
 /* --- Referral page -------------------------------------------------------- */
 .ref-link { display: flex; gap: .5rem; align-items: stretch; }
 .ref-link .input { flex: 1 1 auto; min-width: 0; }
@@ -1833,6 +1631,655 @@ body.modal-open { overflow: hidden; }
   .wcard, .wcard.is-tilting, .wcard.is-dragging {
     transition: none; transform: none !important;
   }
+}
+
+/* ===========================================================================
+   DONOR PORTAL
+   ---------------------------------------------------------------------------
+   The portal is an application, not a page of the brochure site, and it is
+   styled as one: its own top bar and footer, a rail of distinct cards beside
+   the content, hairline borders, monospace data labels and numbers that line
+   up. The "tech" comes from precision and restraint - flat fills only, no
+   gradients, no dark mode, the same as everywhere else.
+
+   Everything is scoped to body.is-portal, which header.php sets on account
+   pages for a signed-in donor, and declared here near the end of the file
+   so it cannot be overridden by an earlier rule of the same weight. Three
+   separate bugs in this project came from exactly that.
+   =========================================================================== */
+
+.is-portal {
+  --p-bg:          #F1F4F7;
+  --p-line:        #E0E7ED;
+  --p-line-soft:   #EDF2F5;
+  --p-faint:       #8A9BA8;
+  --p-radius:      10px;
+  --p-radius-sm:   7px;
+  --p-shadow:      0 1px 2px rgba(12, 43, 62, .05);
+  --p-shadow-lift: 0 12px 28px -14px rgba(12, 43, 62, .32);
+  --p-wrap:        1280px;
+  --p-gutter:      24px;
+  background-color: var(--p-bg);
+}
+
+/* --- Monospace label used throughout ------------------------------------- */
+.plabel {
+  font-family: var(--mono); font-size: .62rem; font-weight: 600;
+  letter-spacing: .13em; text-transform: uppercase; color: var(--p-faint);
+}
+
+/* ===================================================================== bar */
+.ptop {
+  position: sticky; top: 0; z-index: 80;
+  background-color: #fff; border-bottom: 1px solid var(--p-line);
+}
+.ptop__inner {
+  max-width: var(--p-wrap); margin-inline: auto; padding-inline: var(--p-gutter);
+  height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+}
+.ptop__brand {
+  display: inline-flex; align-items: center; gap: .6rem;
+  color: var(--navy); text-decoration: none; min-width: 0;
+}
+.ptop__brand:hover { text-decoration: none; }
+.ptop__brand img { flex: none; border-radius: 7px; }
+.ptop__name {
+  font-weight: 750; font-size: 1rem; letter-spacing: .08em; text-transform: uppercase;
+}
+.ptop__tag {
+  font-family: var(--mono); font-size: .6rem; font-weight: 600;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--primary-700);
+  background-color: var(--primary-100); border: 1px solid var(--primary-200);
+  padding: .2rem .45rem; border-radius: 4px; white-space: nowrap;
+}
+
+.ptop__actions { display: flex; align-items: center; gap: .35rem; }
+.ptop__site {
+  font-size: .84rem; font-weight: 550; color: var(--body); text-decoration: none;
+  padding: .5rem .75rem; border-radius: var(--p-radius-sm);
+}
+.ptop__site:hover { background-color: var(--bg-alt); color: var(--navy); text-decoration: none; }
+
+.ptop__icon {
+  position: relative; width: 40px; height: 40px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--p-radius-sm); color: var(--body);
+}
+.ptop__icon:hover, .ptop__icon.is-active { background-color: var(--bg-alt); color: var(--navy); }
+.ptop__count {
+  position: absolute; top: 4px; right: 3px;
+  min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
+  background-color: var(--us-red); color: #fff; border: 2px solid #fff;
+  font-size: .58rem; font-weight: 700; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+
+/* Account menu: a <details>, so it opens without JavaScript. */
+.ptop__menu { position: relative; }
+.ptop__menu summary {
+  list-style: none; cursor: pointer; user-select: none;
+  display: flex; align-items: center; gap: .5rem;
+  padding: .22rem .6rem .22rem .22rem; margin-left: .2rem;
+  border: 1px solid var(--p-line); border-radius: 999px;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.ptop__menu summary::-webkit-details-marker { display: none; }
+.ptop__menu summary:hover, .ptop__menu[open] summary {
+  border-color: #C9D5DE; background-color: var(--bg-tint);
+}
+.ptop__menu summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ptop__avatar {
+  width: 32px; height: 32px; flex: none; border-radius: 50%; overflow: hidden;
+  background-color: var(--navy); color: #fff; font-size: .72rem; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.ptop__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ptop__who { font-size: .86rem; font-weight: 600; color: var(--ink); }
+.ptop__chev { color: var(--p-faint); transition: transform .15s ease; }
+.ptop__menu[open] .ptop__chev { transform: rotate(180deg); }
+
+.ptop__drop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 95;
+  width: 268px; padding: .4rem;
+  background-color: #fff; border: 1px solid var(--p-line); border-radius: var(--p-radius);
+  box-shadow: 0 18px 44px -14px rgba(12, 43, 62, .34), 0 2px 6px rgba(12, 43, 62, .06);
+  animation: ptop-drop .14s ease-out;
+}
+@keyframes ptop-drop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.ptop__drop-head {
+  padding: .65rem .7rem .75rem; margin-bottom: .3rem;
+  border-bottom: 1px solid var(--p-line-soft);
+}
+.ptop__drop-head strong { display: block; color: var(--ink); font-size: .9rem; line-height: 1.3; }
+.ptop__drop-head span { display: block; margin-top: .1rem; font-size: .78rem; color: var(--muted); overflow-wrap: anywhere; }
+.ptop__drop-head code {
+  display: inline-block; margin-top: .45rem; padding: .12rem .42rem; border-radius: 4px;
+  background-color: var(--bg-alt); color: var(--navy);
+  font-family: var(--mono); font-size: .72rem; letter-spacing: .05em;
+}
+.ptop__drop a {
+  display: flex; align-items: center; gap: .65rem;
+  padding: .55rem .7rem; border-radius: var(--p-radius-sm);
+  font-size: .87rem; color: var(--body); text-decoration: none;
+}
+.ptop__drop a svg { color: var(--p-faint); flex: none; }
+.ptop__drop a:hover { background-color: var(--bg-alt); color: var(--navy); text-decoration: none; }
+.ptop__drop a:hover svg { color: var(--navy); }
+.ptop__drop a.ptop__drop-out {
+  margin-top: .3rem; border-top: 1px solid var(--p-line-soft);
+  border-radius: 0 0 var(--p-radius-sm) var(--p-radius-sm); color: var(--bad);
+}
+.ptop__drop a.ptop__drop-out svg { color: var(--bad); }
+
+/* ================================================================== layout */
+.is-portal .portal { background-color: transparent; padding-block: 1.75rem 3rem; min-height: 0; }
+.is-portal .portal > .wrap { max-width: var(--p-wrap); padding-inline: var(--p-gutter); }
+.is-portal .portal-grid { grid-template-columns: 272px minmax(0, 1fr); gap: 1.75rem; }
+
+.is-portal .side {
+  position: static; top: auto;
+  display: flex; flex-direction: column; gap: .8rem;
+  background-color: transparent; border: 0; border-radius: 0; overflow: visible;
+}
+
+/* ================================================================ identity */
+.pid {
+  position: relative; overflow: hidden;
+  padding: 1.15rem 1.1rem 1rem;
+  background-color: var(--navy); color: #BFD2DE;
+  border-radius: var(--p-radius);
+  box-shadow: 0 10px 24px -14px rgba(12, 43, 62, .6);
+}
+/* The two national colours as a hairline along the top: two flat halves. */
+.pid::before, .pid::after {
+  content: ""; position: absolute; top: 0; height: 3px; width: 50%;
+}
+.pid::before { left: 0;  background-color: var(--us-red); }
+.pid::after  { right: 0; background-color: var(--ke-green); }
+
+.pid__top { display: flex; align-items: center; gap: .8rem; }
+.pid__avatar {
+  position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background-color: #fff; color: var(--navy);
+  font-size: 1.02rem; font-weight: 750; letter-spacing: .02em; text-decoration: none;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .12);
+  transition: box-shadow .16s ease;
+}
+.pid__avatar:hover { text-decoration: none; box-shadow: 0 0 0 3px rgba(255, 255, 255, .3); }
+.pid__avatar.has-photo { background-color: rgba(255, 255, 255, .14); }
+.pid__avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.pid__cam {
+  position: absolute; right: -2px; bottom: -2px;
+  width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background-color: var(--primary); color: #fff; border: 2px solid var(--navy);
+}
+.pid__who { min-width: 0; }
+.pid__name { color: #fff; font-weight: 650; font-size: .98rem; line-height: 1.25; }
+.pid__handle { margin-top: .15rem; font-family: var(--mono); font-size: .72rem; color: #8FA9BA; }
+
+.pid__meta {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+  margin-top: .95rem; padding: .55rem .7rem;
+  background-color: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: var(--p-radius-sm);
+}
+.pid__label {
+  display: block; font-family: var(--mono); font-size: .56rem; font-weight: 600;
+  letter-spacing: .15em; text-transform: uppercase; color: #7D9AAC;
+}
+.pid__ref code {
+  display: block; margin-top: .12rem;
+  font-family: var(--mono); font-size: .92rem; color: #fff; letter-spacing: .05em;
+}
+.pid__flags { display: flex; gap: .25rem; flex: none; }
+.pid__flags img {
+  width: 20px; height: 13px; border-radius: 2px; object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, .3);
+}
+
+.pid__status {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .5rem;
+  margin-top: .8rem; font-size: .82rem; font-weight: 600; color: #fff;
+}
+.pid__dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background-color: #8FA9BA;
+            box-shadow: 0 0 0 3px rgba(143, 169, 186, .2); }
+.pid__dot--approved { background-color: #3FBF7F; box-shadow: 0 0 0 3px rgba(63, 191, 127, .22); }
+.pid__dot--pending  { background-color: #E0A93B; box-shadow: 0 0 0 3px rgba(224, 169, 59, .22); }
+.pid__dot--rejected { background-color: #E0574E; box-shadow: 0 0 0 3px rgba(224, 87, 78, .22); }
+.pid__tier {
+  flex-basis: 100%; padding-left: calc(8px + .5rem);
+  font-size: .77rem; font-weight: 500; color: #8FA9BA;
+}
+
+/* ================================================================= prompts */
+.pprompt {
+  display: flex; align-items: center; gap: .7rem;
+  padding: .7rem .8rem; color: var(--ink); text-decoration: none;
+  background-color: #fff; border: 1px solid var(--p-line); border-left: 3px solid var(--warn);
+  border-radius: var(--p-radius); box-shadow: var(--p-shadow);
+  transition: box-shadow .16s ease, transform .16s ease;
+}
+.pprompt:hover { text-decoration: none; box-shadow: var(--p-shadow-lift); transform: translateY(-1px); }
+.pprompt__icon {
+  width: 32px; height: 32px; flex: none; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  background-color: var(--warn-bg); color: var(--warn);
+}
+.pprompt__text { flex: 1; min-width: 0; font-size: .77rem; line-height: 1.4; color: var(--body); }
+.pprompt__text strong { display: block; font-size: .85rem; color: var(--navy); }
+.pprompt__go { font-size: 1.35rem; line-height: 1; color: var(--p-faint); }
+.pprompt--due { border-left-color: var(--bad); }
+.pprompt--due .pprompt__icon { background-color: var(--bad-bg); color: var(--bad); }
+
+/* ============================================================ rail cards */
+.pmoney, .pref, .pnav {
+  background-color: #fff; border: 1px solid var(--p-line);
+  border-radius: var(--p-radius); box-shadow: var(--p-shadow);
+}
+
+/* --- balance --------------------------------------------------------------- */
+.pmoney { padding: .9rem; }
+.pmoney__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .6rem; }
+.pmoney__head a { font-size: .78rem; font-weight: 600; }
+.pmoney__rows { display: grid; gap: .4rem; margin-bottom: .75rem; }
+.pmoney__row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: .5rem;
+  padding: .55rem .7rem; border-radius: var(--p-radius-sm);
+  background-color: var(--bg-tint); border: 1px solid var(--p-line-soft);
+  border-left: 3px solid var(--line);
+}
+.pmoney__row--ok   { border-left-color: var(--ok); }
+.pmoney__row--wait { border-left-color: var(--warn); }
+.pmoney__k { font-size: .8rem; color: var(--body); }
+.pmoney__v {
+  font-size: 1rem; font-weight: 750; color: var(--navy);
+  letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.pmoney__row--ok .pmoney__v { font-size: 1.16rem; }
+.pmoney__btn { justify-content: center; }
+.pmoney__hint { margin: .55rem 0 0; font-size: .74rem; color: var(--muted); text-align: center; }
+
+/* --- referral -------------------------------------------------------------- */
+.pref { padding: .9rem; border-top: 3px solid var(--gold); }
+.pref__head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.pref__title {
+  display: inline-flex; align-items: center; gap: .45rem;
+  font-size: .88rem; font-weight: 650; color: var(--navy);
+}
+.pref__title svg { color: var(--gold); }
+.pref__pct {
+  font-family: var(--mono); font-size: .74rem; font-weight: 700; color: #7E611C;
+  background-color: #FBF4E2; border: 1px solid #EFDFB6; padding: .1rem .42rem; border-radius: 4px;
+}
+.pref__pitch { margin: .45rem 0 .65rem; font-size: .78rem; line-height: 1.45; color: var(--body); }
+.pref__code {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .32rem .32rem .32rem .65rem;
+  background-color: var(--bg-tint); border: 1px dashed #C6D2DB; border-radius: var(--p-radius-sm);
+}
+.pref__code code {
+  font-family: var(--mono); font-size: .9rem; font-weight: 700;
+  letter-spacing: .08em; color: var(--navy);
+}
+.pref__copy {
+  display: inline-flex; align-items: center; gap: .3rem; flex: none; cursor: pointer;
+  padding: .32rem .55rem; border-radius: 5px;
+  background-color: #fff; border: 1px solid var(--primary-200); color: var(--primary);
+  font: inherit; font-size: .75rem; font-weight: 600;
+  transition: background-color .15s ease;
+}
+.pref__copy:hover { background-color: var(--primary-100); }
+.pref__copy.is-done { color: var(--ok); border-color: #BFDFCD; background-color: var(--ok-bg); }
+.pref__stats {
+  display: flex; flex-wrap: wrap; gap: .2rem .8rem;
+  margin-top: .6rem; font-size: .74rem; color: var(--muted);
+}
+.pref__stats b { color: var(--navy); font-weight: 700; }
+.pref__more { display: inline-block; margin-top: .55rem; font-size: .78rem; font-weight: 600; }
+
+/* --- navigation ------------------------------------------------------------ */
+.pnav { padding: .45rem; }
+.pnav__group {
+  padding: .75rem .65rem .3rem;
+  font-family: var(--mono); font-size: .58rem; font-weight: 600;
+  letter-spacing: .15em; text-transform: uppercase; color: var(--p-faint);
+}
+.pnav__group:first-child { padding-top: .45rem; }
+.pnav__link {
+  position: relative; display: flex; align-items: center; gap: .65rem;
+  padding: .55rem .65rem; border-radius: var(--p-radius-sm);
+  font-size: .885rem; font-weight: 550; color: var(--body); text-decoration: none;
+  transition: background-color .12s ease, color .12s ease;
+}
+.pnav__link svg { flex: none; color: var(--p-faint); transition: color .12s ease; }
+.pnav__link:hover { background-color: var(--bg-alt); color: var(--navy); text-decoration: none; }
+.pnav__link:hover svg { color: var(--navy); }
+.pnav__link.is-active { background-color: var(--primary-100); color: var(--primary-700); font-weight: 650; }
+.pnav__link.is-active svg { color: var(--primary); }
+.pnav__link.is-active::before {
+  content: ""; position: absolute; left: -.45rem; top: .42rem; bottom: .42rem;
+  width: 3px; border-radius: 0 3px 3px 0; background-color: var(--primary);
+}
+.pnav__label { flex: 1; min-width: 0; }
+.pnav__count {
+  min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background-color: var(--us-red); color: #fff; font-size: .66rem; font-weight: 700;
+}
+
+.pside-apply { justify-content: center; }
+.pside-help { margin: .15rem 0 0; text-align: center; font-size: .76rem; color: var(--muted); }
+
+/* =================================================================== main */
+.is-portal .phead { margin-bottom: 1.3rem; }
+.is-portal .phead__crumbs {
+  margin-bottom: .5rem; font-family: var(--mono); font-size: .66rem;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--p-faint);
+}
+.is-portal .phead__crumbs a { color: var(--p-faint); }
+.is-portal .phead__crumbs a:hover { color: var(--primary); }
+.is-portal .phead__crumbs span { color: #C2CDD5; }
+.is-portal .phead__bar { align-items: flex-end; padding-bottom: 1.15rem; border-bottom: 1px solid var(--p-line); }
+.is-portal .phead__title {
+  font-size: clamp(1.4rem, 1.15rem + .9vw, 1.75rem); letter-spacing: -.028em; color: var(--navy);
+}
+.is-portal .phead__sub { margin-top: .2rem; font-size: .9rem; }
+.is-portal .phead__sub code { font-family: var(--mono); font-size: .85em; color: var(--navy); }
+.is-portal .phead__meta .chip { background-color: #fff; border-color: var(--p-line); font-size: .74rem; }
+
+.is-portal .alert-stack { margin-bottom: 1.1rem; }
+.is-portal .alert {
+  padding: .72rem 1rem; font-size: .88rem; border-radius: var(--p-radius-sm);
+  border-left-width: 3px; box-shadow: var(--p-shadow);
+}
+
+/* --- panels ---------------------------------------------------------------- */
+.is-portal .panel {
+  background-color: #fff; border: 1px solid var(--p-line);
+  border-radius: var(--p-radius); box-shadow: var(--p-shadow);
+}
+.is-portal .panel.lift:hover { transform: none; box-shadow: var(--p-shadow-lift); }
+.is-portal .panel__head {
+  min-height: 52px; padding: .8rem 1.15rem;
+  background-color: #fff; border-bottom: 1px solid var(--p-line-soft);
+}
+.is-portal .panel__head h2, .is-portal .panel__head h3 {
+  font-size: .96rem; font-weight: 650; letter-spacing: -.01em; color: var(--navy);
+}
+.is-portal .panel__head > a { font-size: .8rem; font-weight: 600; }
+.is-portal .panel__body { padding: 1.15rem; }
+.is-portal .panel__foot {
+  padding: .8rem 1.15rem; background-color: var(--bg-tint);
+  border-top: 1px solid var(--p-line-soft); font-size: .82rem;
+}
+
+/* --- tables ---------------------------------------------------------------- */
+.is-portal .table { font-size: .875rem; }
+/* Outer cells line up with the panel heading; inner ones are tighter, so the
+   column that carries the words gets the room. */
+.is-portal .table th, .is-portal .table td { padding: .78rem .7rem; border-bottom-color: var(--p-line-soft); }
+.is-portal .table th:first-child, .is-portal .table td:first-child { padding-left: 1.15rem; }
+.is-portal .table th:last-child,  .is-portal .table td:last-child  { padding-right: 1.15rem; }
+.is-portal .table thead th {
+  background-color: var(--bg-tint); color: var(--p-faint);
+  font-family: var(--mono); font-size: .6rem; font-weight: 600; letter-spacing: .13em;
+  border-bottom-color: var(--p-line);
+}
+.is-portal .table tbody tr { transition: background-color .12s ease; }
+.is-portal .table tbody tr:hover { background-color: #F8FAFC; }
+.is-portal .table td.num { font-weight: 600; }
+
+/* --- next action ----------------------------------------------------------- */
+.is-portal .next-action {
+  gap: 1rem; padding: 1rem 1.15rem; margin-bottom: 1.3rem;
+  background-color: #fff; border: 1px solid var(--p-line); border-left: 3px solid var(--primary);
+  border-radius: var(--p-radius); box-shadow: var(--p-shadow);
+}
+.is-portal .next-action--warn { border-left-color: var(--warn); }
+.is-portal .next-action--ok   { border-left-color: var(--ok); }
+.is-portal .next-action__icon {
+  width: 42px; height: 42px; border-radius: 10px; border: 0;
+  background-color: var(--primary-100); color: var(--primary);
+}
+.is-portal .next-action--warn .next-action__icon { background-color: var(--warn-bg); color: var(--warn); }
+.is-portal .next-action--ok   .next-action__icon { background-color: var(--ok-bg);   color: var(--ok); }
+.is-portal .next-action__title { font-size: .98rem; color: var(--navy); }
+.is-portal .next-action__text { font-size: .87rem; }
+
+/* --- stat tiles: a short tab of colour on top rather than a full edge ------ */
+.is-portal .wbits { gap: .75rem; }
+.is-portal .wbit {
+  position: relative; display: block; color: inherit; text-decoration: none;
+  padding: .95rem 1rem .9rem;
+  background-color: #fff; border: 1px solid var(--p-line); border-left-width: 1px;
+  border-radius: var(--p-radius); box-shadow: var(--p-shadow);
+}
+.is-portal .wbit::before {
+  content: ""; position: absolute; top: -1px; left: 1rem;
+  width: 26px; height: 3px; border-radius: 0 0 3px 3px; background-color: var(--line);
+}
+.is-portal .wbit--pending::before   { background-color: var(--warn); }
+.is-portal .wbit--available::before { background-color: var(--ok); }
+.is-portal .wbit--paid::before      { background-color: var(--navy); }
+.is-portal .wbit--lifetime::before  { background-color: var(--gold); }
+.is-portal .wbit--referral::before  { background-color: var(--primary); }
+.is-portal a.wbit { transition: border-color .15s ease, box-shadow .15s ease; }
+.is-portal a.wbit:hover { text-decoration: none; border-color: var(--primary-200); box-shadow: var(--p-shadow-lift); }
+.is-portal .wbit__label { color: var(--p-faint); }
+.is-portal .wbit__value { font-size: 1.22rem; margin-top: .35rem; }
+
+/* --- progress stepper: crisper dots --------------------------------------- */
+.is-portal .stepper__dot { width: 26px; height: 26px; border-width: 2px; }
+.is-portal .stepper__step::before { top: 12px; }
+.is-portal .stepper__label { font-size: .78rem; }
+
+/* --- activity list --------------------------------------------------------- */
+.is-portal .notes li { padding: .9rem 1.15rem; border-bottom-color: var(--p-line-soft); }
+.is-portal .notes li.is-unread { background-color: #F6FAFD; box-shadow: inset 3px 0 0 var(--primary); }
+
+/* --- the 3D card keeps its own look; only its shadow joins the system ----- */
+.is-portal .wcard { border-radius: 14px; }
+/* The face was height:100% of an aspect-ratio box, so it could never grow to
+   fit its contents: narrower than about 330px the amount, the flags and the
+   tier ran into each other and into the colour stripe. As a minimum instead,
+   the card keeps its bank-card shape when there is room and grows when there
+   is not. */
+.is-portal .wcard__face { height: auto; min-height: 100%; padding-bottom: .15rem; }
+
+/* --- overview: card and its actions on the left, tiles on the right ------ */
+.wallet-brief__card { min-width: 0; }
+.wallet-brief__actions { margin-top: .9rem; }
+.is-portal .wallet-brief { margin-bottom: 1.3rem; }
+
+/* --- progress summary, used on a phone in place of the stepper ------------ */
+.stepsum { display: none; }
+.stepsum__bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+.stepsum__bar i { display: block; height: 6px; border-radius: 3px; background-color: var(--p-line); }
+.stepsum__bar i.is-done    { background-color: var(--ok); }
+.stepsum__bar i.is-current { background-color: var(--primary); }
+.stepsum__text { margin: .65rem 0 0; font-size: .86rem; line-height: 1.45; }
+.stepsum__text strong { color: var(--navy); margin-right: .35rem; }
+.stepsum__text span { color: var(--muted); }
+
+/* --- the wallet page's balance tiles join the same system ------------------ */
+.is-portal .balances { gap: .75rem; margin-bottom: 1.3rem; }
+.is-portal .balance {
+  position: relative; padding: 1rem 1.1rem .95rem;
+  border: 1px solid var(--p-line); border-radius: var(--p-radius); box-shadow: var(--p-shadow);
+}
+.is-portal .balance::before {
+  content: ""; position: absolute; top: -1px; left: 1.1rem;
+  width: 26px; height: 3px; border-radius: 0 0 3px 3px; background-color: var(--primary);
+}
+.is-portal .balance--pending::before   { background-color: var(--warn); }
+.is-portal .balance--available::before { background-color: var(--ok); }
+.is-portal .balance--paid::before      { background-color: var(--navy); }
+.is-portal .balance--lifetime::before  { background-color: var(--gold); }
+.is-portal .balance__label {
+  font-family: var(--mono); font-size: .62rem; font-weight: 600; letter-spacing: .13em; color: var(--p-faint);
+}
+.is-portal .balance__value { font-size: 1.6rem; margin-top: .4rem; font-variant-numeric: tabular-nums; }
+.is-portal .balance__note { font-size: .78rem; }
+
+/* Dates are one short token; wrapping "2 Dec / 2026" doubled every row. */
+.is-portal .table td.td-date { white-space: nowrap; color: var(--body); }
+
+.pmoney__btn-short { display: none; }
+
+/* =================================================================== footer */
+.pfoot { background-color: #fff; border-top: 1px solid var(--p-line); }
+.pfoot__inner {
+  max-width: var(--p-wrap); margin-inline: auto; padding: 1rem var(--p-gutter);
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1.4rem;
+  font-size: .78rem; color: var(--muted);
+}
+.pfoot nav { display: flex; gap: 1.1rem; }
+.pfoot a { color: var(--muted); }
+.pfoot a:hover { color: var(--primary); }
+.pfoot__flags { display: flex; gap: .3rem; }
+.pfoot__flags img { border-radius: 2px; border: 1px solid var(--line); object-fit: cover; }
+
+/* ==================================================== stacked tables, phone
+   A table squeezed to 390px wrapped its description into three lines beside
+   a badge and an amount. Below 640px each row becomes a small card: the main
+   cell across the top, everything else on one line beneath, amount right. */
+@media (max-width: 640px) {
+  .is-portal .table--stack thead { display: none; }
+  .is-portal .table--stack, .is-portal .table--stack tbody { display: block; width: 100%; }
+  .is-portal .table--stack tr {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem;
+    padding: .8rem 1rem; border-bottom: 1px solid var(--p-line-soft);
+  }
+  .is-portal .table--stack tr:last-child { border-bottom: 0; }
+  .is-portal .table.table--stack td,
+  .is-portal .table.table--stack td:first-child,
+  .is-portal .table.table--stack td:last-child { display: block; padding: 0; border: 0; font-size: .84rem; }
+  .is-portal .table--stack tr:not(:has(.td-main)) > td:first-child,
+  .is-portal .table--stack td.td-main { order: -1; flex: 1 1 100%; }
+  .is-portal .table--stack td.td-date { font-size: .78rem; color: var(--muted); }
+  .is-portal .table--stack td.num { margin-left: auto; text-align: right; font-size: .92rem; }
+  .is-portal .table--stack td:empty { display: none; }
+
+  .is-portal .stepper { display: none; }
+  .is-portal .stepsum { display: block; }
+
+  /* Four totals, two by two: one per row spent 280px saying four numbers. */
+  .is-portal .statement__sum { grid-template-columns: 1fr 1fr; gap: 1.1rem .8rem; }
+}
+
+/* Between a phone and a laptop there is room for the card and its tiles side
+   by side; stacked, the card sat alone with half the row empty beside it. */
+@media (min-width: 641px) and (max-width: 900px) {
+  .is-portal .wallet-brief { grid-template-columns: minmax(0, 330px) minmax(0, 1fr); }
+  .is-portal .wcard-stage { max-width: none; }
+}
+
+/* Just above tablet the rail takes 272px back, so the tiles beside the card
+   are narrow. Smaller figures keep "$2,362.50" inside its tile. */
+@media (min-width: 941px) and (max-width: 1180px) {
+  .is-portal .wallet-brief { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); }
+  .is-portal .wbit { padding: .8rem .8rem .75rem; }
+  .is-portal .wbit__value { font-size: 1.05rem; }
+}
+
+/* ==================================================================== tablet
+   Below 940px the rail stops being a column beside the content and becomes
+   a compact header above it: identity, one-line prompts, a two-up balance,
+   a single referral row and a scrolling strip of section tabs. The page's
+   own content now starts on the first screen of a phone, where before it
+   began 827px down. */
+@media (max-width: 940px) {
+  .is-portal .portal { padding-block: 1rem 1.6rem; }
+  .is-portal .portal-grid { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
+  .is-portal .side { gap: .6rem; }
+
+  .pid { padding: .85rem .9rem .8rem; }
+  .pid__avatar { width: 44px; height: 44px; font-size: .9rem; }
+  .pid__meta { margin-top: .65rem; padding: .4rem .6rem; }
+  .pid__label { display: none; }
+  .pid__ref code { margin-top: 0; font-size: .86rem; }
+  .pid__status { margin-top: .55rem; }
+  .pid__tier { flex-basis: auto; padding-left: 0; }
+  .pid__tier::before { content: "·"; margin-right: .45rem; color: #5F7A8C; }
+  .pid__rate { display: none; }
+
+  .pprompt { padding: .55rem .7rem; }
+  .pprompt__icon { width: 28px; height: 28px; }
+  .pprompt__text span { display: none; }   /* the title says enough */
+
+  /* Balance and the button beside it, on one row - which is what was asked
+     for, and half the height of stacking them. */
+  .pmoney {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: stretch; gap: .45rem; padding: .55rem;
+  }
+  .pmoney__head { display: none; }
+  .pmoney__rows { display: contents; }
+  .pmoney__row { flex-direction: column; align-items: flex-start; justify-content: center;
+                 gap: .05rem; padding: .4rem .6rem; }
+  .pmoney__k { font-size: .7rem; }
+  .pmoney__v, .pmoney__row--ok .pmoney__v { font-size: 1rem; }
+  .pmoney__btn { flex-direction: column; gap: .1rem; min-height: 0; padding: .4rem .75rem; font-size: .78rem; }
+  .pmoney__btn-long { display: none; }
+  .pmoney__btn-short { display: inline; }
+  .pmoney__hint { grid-column: 1 / -1; margin: 0; }
+
+  /* Referral as one line: what it is, what it pays, and the one action. The
+     code itself is on the referrals page. */
+  .pref {
+    display: flex; flex-wrap: nowrap; align-items: center; gap: .6rem;
+    padding: .5rem .55rem .5rem .75rem; border-top-width: 1px; border-left: 3px solid var(--gold);
+  }
+  .pref__head { flex: 1 1 auto; min-width: 0; justify-content: flex-start; gap: .5rem; }
+  .pref__pitch, .pref__stats, .pref__more { display: none; }
+  .pref__code { flex: none; padding: 0; background-color: transparent; border: 0; }
+  .pref__code code { display: none; }
+
+  .pnav {
+    display: flex; gap: .35rem; padding: .4rem;
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+  }
+  .pnav::-webkit-scrollbar { display: none; }
+  .pnav__group { display: none; }
+  .pnav__link {
+    flex: none; gap: .4rem; padding: .48rem .8rem; border-radius: 999px;
+    white-space: nowrap; font-size: .82rem; background-color: var(--bg-tint);
+    scroll-snap-align: start;
+  }
+  .pnav__link svg { width: 15px; height: 15px; }
+  .pnav__link.is-active { background-color: var(--navy); color: #fff; }
+  .pnav__link.is-active svg { color: #fff; }
+  .pnav__link.is-active::before { display: none; }
+  .pnav__count { min-width: 17px; height: 17px; font-size: .6rem; }
+
+  .pside-help { display: none; }
+}
+
+/* ===================================================================== phone */
+@media (max-width: 720px) {
+  .is-portal { --p-gutter: 14px; }
+  .ptop__inner { height: 56px; }
+  .ptop__site, .ptop__who, .ptop__tag { display: none; }
+  .ptop__menu summary { padding: .2rem; border-color: transparent; }
+  .ptop__chev { display: none; }
+  /* Full-width sheet under the bar, not a box hanging off the right edge. */
+  .ptop__drop { position: fixed; left: 10px; right: 10px; top: 62px; width: auto; }
+
+  .is-portal .panel__head { padding: .75rem 1rem; min-height: 48px; }
+  .is-portal .panel__body { padding: 1rem; }
+  .is-portal .next-action { padding: .9rem 1rem; }
+  .is-portal .wbit { padding: .8rem .85rem .75rem; }
+  .is-portal .wbit__value { font-size: 1.05rem; }
+
+  .pfoot__inner { justify-content: center; text-align: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ptop__drop { animation: none; }
+  .pprompt, .pprompt:hover { transition: none; transform: none; }
 }
 
 /* Print */

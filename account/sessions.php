@@ -91,7 +91,7 @@ require_once __DIR__ . '/../includes/header.php';
 
           <?php if ($sessions): ?>
             <div class="table-wrap">
-              <table class="table">
+              <table class="table table--stack">
                 <thead>
                   <tr>
                     <th>Date</th><th>Time</th><th>Location</th>

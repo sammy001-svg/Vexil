@@ -22,7 +22,11 @@ $completed = (int) scalar('SELECT COUNT(*) FROM appointments WHERE user_id = ? A
 $appStatus  = $app ? $app['status'] : null;
 $feePayment = $app ? payment_for_application($app['id']) : null;
 $feeDue     = $appStatus === 'awaiting_payment';
-$feePaid    = $feePayment && $feePayment['status'] === 'paid';
+// An application that has moved past awaiting_payment had its fee settled -
+// or waived by staff - because it cannot reach review any other way. Reading
+// only the payment row left a waived donor looking at "Due" for ever.
+$feePaid    = ($feePayment && $feePayment['status'] === 'paid')
+           || in_array($appStatus, array('pending', 'under_review', 'approved', 'rejected'), true);
 $hasFee     = $feePayment !== null || ($app && (int) $app['fee_kes'] > 0);
 $inReview   = in_array($appStatus, array('pending', 'under_review'), true);
 $approved   = $appStatus === 'approved';
@@ -43,7 +47,7 @@ $steps[] = array(
 if ($hasFee) {
     $steps[] = array(
         'label' => 'Registration fee',
-        'meta'  => $feePaid ? 'Paid' : ($feePayment ? kes($feePayment['amount_kes']) . ' due' : 'Due'),
+        'meta'  => $feePaid ? 'Settled' : ($feePayment ? kes($feePayment['amount_kes']) . ' due' : 'Due'),
         'state' => $feePaid ? 'done' : ($feeDue ? 'current' : 'todo'),
     );
 }
@@ -219,6 +223,28 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
               <?php endforeach; ?>
             </div>
+            <?php
+            // On a phone six steps do not fit across, and a clipped strip reads
+            // as broken. This says the same thing in one line and a bar.
+            $stDone = 0; $stNext = null;
+            foreach ($steps as $st) {
+                if ($st['state'] === 'done') { $stDone++; } elseif ($stNext === null) { $stNext = $st; }
+            }
+            ?>
+            <div class="stepsum">
+              <div class="stepsum__bar" role="img"
+                   aria-label="<?= (int) $stDone ?> of <?= count($steps) ?> steps complete">
+                <?php foreach ($steps as $st): ?><i class="is-<?= e($st['state']) ?>"></i><?php endforeach; ?>
+              </div>
+              <p class="stepsum__text">
+                <?php if ($stNext): ?>
+                  <strong>Next: <?= e($stNext['label']) ?></strong>
+                  <span><?= e($stNext['meta']) ?></span>
+                <?php else: ?>
+                  <strong>Every step complete</strong>
+                <?php endif; ?>
+              </p>
+            </div>
           </div>
         </div>
 
@@ -228,6 +254,7 @@ require_once __DIR__ . '/../includes/header.php';
 
           <div class="wallet-brief">
 
+            <div class="wallet-brief__card">
             <!-- Card sits in a perspective stage and tilts toward the pointer. -->
             <div class="wcard-stage">
               <div class="wcard" data-tilt="8" role="img"
@@ -264,7 +291,24 @@ require_once __DIR__ . '/../includes/header.php';
               </div>
             </div>
 
-            <!-- Breakdown and quick actions -->
+              <div class="btn-row wallet-brief__actions">
+                <?php if ($bal['available'] > 0): ?>
+                  <a class="btn btn--sm" href="<?= e(url('account/wallet.php')) ?>">
+                    <?= icon('money', 15) ?> Withdraw <?= e(money($bal['available'])) ?>
+                  </a>
+                <?php else: ?>
+                  <a class="btn btn--outline btn--sm" href="<?= e(url('account/wallet.php')) ?>">
+                    <?= icon('money', 15) ?> Open wallet
+                  </a>
+                <?php endif; ?>
+                <a class="btn btn--ghost btn--sm" href="<?= e(url('account/statement.php')) ?>">
+                  <?= icon('print', 15) ?> Statement
+                </a>
+              </div>
+
+            </div>
+
+            <!-- Breakdown -->
             <div>
               <?php
               // Four tiles all reading zero tell a new donor nothing, and read
@@ -348,13 +392,32 @@ require_once __DIR__ . '/../includes/header.php';
                         data-prefix="<?= e(currency_symbol()) ?>"><?= e(money($bal['pending'])) ?></span>
                   <span class="wbit__note">Booked, not collected</span>
                 </div>
-                <div class="wbit wbit--available">
-                  <span class="wbit__label">Available</span>
-                  <span class="wbit__value"
-                        data-countup="<?= e(number_format($bal['available'] / 100, 2, '.', '')) ?>"
-                        data-prefix="<?= e(currency_symbol()) ?>"><?= e(money($bal['available'])) ?></span>
-                  <span class="wbit__note">Ready to withdraw</span>
-                </div>
+                <?php
+                // The card beside this already shows what is available, and so
+                // does the sidebar, so a third "Available" tile said nothing new.
+                // Referral earnings are the figure that appears nowhere else here.
+                $refEarned = referrals_open() ? (int) scalar(
+                    'SELECT COALESCE(SUM(amount_cents),0) FROM transactions
+                      WHERE user_id = ? AND kind = "referral" AND direction = "credit"',
+                    array($me['id']), 0) : 0;
+                ?>
+                <?php if (referrals_open()): ?>
+                  <a class="wbit wbit--referral" href="<?= e(url('account/referrals.php')) ?>">
+                    <span class="wbit__label">Referral bonuses</span>
+                    <span class="wbit__value"
+                          data-countup="<?= e(number_format($refEarned / 100, 2, '.', '')) ?>"
+                          data-prefix="<?= e(currency_symbol()) ?>"><?= e(money($refEarned)) ?></span>
+                    <span class="wbit__note"><?= $refEarned > 0 ? 'Earned from friends' : 'Refer a friend &rarr;' ?></span>
+                  </a>
+                <?php else: ?>
+                  <div class="wbit wbit--available">
+                    <span class="wbit__label">Available</span>
+                    <span class="wbit__value"
+                          data-countup="<?= e(number_format($bal['available'] / 100, 2, '.', '')) ?>"
+                          data-prefix="<?= e(currency_symbol()) ?>"><?= e(money($bal['available'])) ?></span>
+                    <span class="wbit__note">Ready to withdraw</span>
+                  </div>
+                <?php endif; ?>
                 <div class="wbit wbit--paid">
                   <span class="wbit__label">Paid out</span>
                   <span class="wbit__value"
@@ -372,49 +435,35 @@ require_once __DIR__ . '/../includes/header.php';
               </div>
               <?php endif; ?>
 
-              <div class="btn-row mb-2">
-                <?php if ($bal['available'] > 0): ?>
-                  <a class="btn btn--sm" href="<?= e(url('account/wallet.php')) ?>">
-                    <?= icon('money', 15) ?> Withdraw <?= e(money($bal['available'])) ?>
-                  </a>
-                <?php else: ?>
-                  <a class="btn btn--outline btn--sm" href="<?= e(url('account/wallet.php')) ?>">
-                    <?= icon('money', 15) ?> Open wallet
-                  </a>
-                <?php endif; ?>
-                <a class="btn btn--ghost btn--sm" href="<?= e(url('account/statement.php')) ?>">
-                  <?= icon('print', 15) ?> Statement
-                </a>
-              </div>
-
-              <?php if ($recentTx): ?>
-                <div class="panel lift">
-                  <div class="panel__head">
-                    <h2>Latest entries</h2>
-                    <a href="<?= e(url('account/wallet.php')) ?>" style="font-size:.85rem">Full ledger</a>
-                  </div>
-                  <div class="table-wrap">
-                    <table class="table">
-                      <tbody>
-                        <?php foreach ($recentTx as $t): ?>
-                          <tr>
-                            <td>
-                              <span class="table__primary"><?= e(excerpt($t['description'], 42)) ?></span>
-                              <span class="table__sub"><?= e(fmt_date($t['created_at'], 'j M Y')) ?></span>
-                            </td>
-                            <td><?= badge($t['status']) ?></td>
-                            <td class="num" style="font-weight:650;color:<?= $t['direction'] === 'credit' ? 'var(--ok)' : 'var(--bad)' ?>">
-                              <?= $t['direction'] === 'credit' ? '+' : '&minus;' ?><?= e(money($t['amount_cents'])) ?>
-                            </td>
-                          </tr>
-                        <?php endforeach; ?>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              <?php endif; ?>
             </div>
           </div>
+
+          <?php if ($recentTx): ?>
+            <div class="panel lift mb-2">
+              <div class="panel__head">
+                <h2>Latest entries</h2>
+                <a href="<?= e(url('account/wallet.php')) ?>" style="font-size:.85rem">Full ledger</a>
+              </div>
+              <div class="table-wrap">
+                <table class="table table--stack">
+                  <tbody>
+                    <?php foreach ($recentTx as $t): ?>
+                      <tr>
+                        <td>
+                          <span class="table__primary"><?= e(excerpt($t['description'], 42)) ?></span>
+                          <span class="table__sub"><?= e(fmt_date($t['created_at'], 'j M Y')) ?></span>
+                        </td>
+                        <td><?= badge($t['status']) ?></td>
+                        <td class="num" style="font-weight:650;color:<?= $t['direction'] === 'credit' ? 'var(--ok)' : 'var(--bad)' ?>">
+                          <?= $t['direction'] === 'credit' ? '+' : '&minus;' ?><?= e(money($t['amount_cents'])) ?>
+                        </td>
+                      </tr>
+                    <?php endforeach; ?>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          <?php endif; ?>
         <?php endif; ?>
 
         <?php /* ========================================== apply options === */ ?>
@@ -485,7 +534,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
             <?php if ($sessions): ?>
               <div class="table-wrap">
-                <table class="table">
+                <table class="table table--stack">
                   <thead><tr><th>Date</th><th>Status</th><th class="num">Amount</th></tr></thead>
                   <tbody>
                     <?php foreach ($sessions as $s): ?>

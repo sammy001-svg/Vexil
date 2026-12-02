@@ -460,6 +460,41 @@
     if (window.location.hash === '#withdraw') { openModal(null); }
   }
 
+  /* ------------------------------------------------- portal account menu --
+     A <details>, so it opens without JavaScript. This only adds what a
+     <details> cannot do on its own: close when you tap elsewhere or press
+     Escape, which is what a menu is expected to do. */
+  function initDismissible() {
+    var menus = document.querySelectorAll('details[data-dismiss-outside]');
+    if (!menus.length) { return; }
+
+    document.addEventListener('click', function (ev) {
+      for (var i = 0; i < menus.length; i++) {
+        if (menus[i].open && !menus[i].contains(ev.target)) { menus[i].open = false; }
+      }
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') { return; }
+      for (var i = 0; i < menus.length; i++) {
+        if (menus[i].open) {
+          menus[i].open = false;
+          var s = menus[i].querySelector('summary');
+          if (s) { s.focus(); }
+        }
+      }
+    });
+  }
+
+  /* On a phone the portal sections are a horizontal strip. Bring the current
+     one into view, so "Security" is not hidden off the right-hand edge on
+     the Security page. */
+  function initPortalTabs() {
+    var active = document.querySelector('.pnav .is-active');
+    var strip = document.querySelector('.pnav');
+    if (!active || !strip || strip.scrollWidth <= strip.clientWidth) { return; }
+    strip.scrollLeft = Math.max(0, active.offsetLeft - 12);
+  }
+
   function initCopy() {
     document.addEventListener('click', function (ev) {
       var btn = ev.target.closest ? ev.target.closest('[data-copy]') : null;
@@ -518,5 +553,7 @@
     initCopy();
     initWithdrawForms();
     initWithdrawModal();
+    initDismissible();
+    initPortalTabs();
   });
 }());

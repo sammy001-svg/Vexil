@@ -112,7 +112,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
 
             <!-- Summary -->
-            <div class="grid grid--4 mb-2">
+            <div class="grid grid--4 mb-2 statement__sum">
               <div>
                 <div class="balance__label">Credited this period</div>
                 <div style="font-size:1.3rem;font-weight:700;color:var(--ok)"><?= e(money($periodCredit)) ?></div>
@@ -134,7 +134,7 @@ require_once __DIR__ . '/../includes/header.php';
             <!-- Ledger -->
             <?php if ($rows): ?>
               <div class="table-wrap">
-                <table class="table">
+                <table class="table table--stack">
                   <thead>
                     <tr>
                       <th>Date</th><th>Description</th><th>Type</th>
@@ -144,8 +144,8 @@ require_once __DIR__ . '/../includes/header.php';
                   <tbody>
                     <?php foreach ($rows as $r): ?>
                       <tr<?= $r['status'] === 'cancelled' ? ' style="opacity:.55"' : '' ?>>
-                        <td class="nowrap"><?= e(fmt_date($r['created_at'], 'j M Y')) ?></td>
-                        <td>
+                        <td class="nowrap td-date"><?= e(fmt_date($r['created_at'], 'j M Y')) ?></td>
+                        <td class="td-main">
                           <span class="table__primary"><?= e($r['description']) ?></span>
                           <?php if ($r['reference']): ?>
                             <span class="table__sub"><?= e($r['reference']) ?></span>

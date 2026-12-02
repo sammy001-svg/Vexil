@@ -139,7 +139,7 @@ require_once __DIR__ . '/../includes/header.php';
           </div>
         </div>
 
-        <div class="grid grid--split" style="--split:1.5fr 1fr;gap:1.4rem;align-items:start;">
+        <div class="grid grid--split" style="--split:1.8fr 1fr;gap:1.4rem;align-items:start;">
 
           <!-- ------------------------------------------------- ledger -- -->
           <div class="panel">
@@ -150,15 +150,15 @@ require_once __DIR__ . '/../includes/header.php';
 
             <?php if ($txs): ?>
               <div class="table-wrap">
-                <table class="table">
+                <table class="table table--stack">
                   <thead>
                     <tr><th>Date</th><th>Description</th><th>Status</th><th class="num">Amount</th></tr>
                   </thead>
                   <tbody>
                     <?php foreach ($txs as $t): ?>
                       <tr>
-                        <td><?= e(fmt_date($t['created_at'], 'j M Y')) ?></td>
-                        <td>
+                        <td class="td-date"><?= e(fmt_date($t['created_at'], 'j M Y')) ?></td>
+                        <td class="td-main">
                           <span class="table__primary"><?= e($t['description']) ?></span>
                           <?php if ($t['reference']): ?>
                             <span class="table__sub"><?= e($t['reference']) ?></span>
@@ -312,7 +312,7 @@ require_once __DIR__ . '/../includes/header.php';
               <div class="panel__head"><h2>Withdrawal requests</h2></div>
               <?php if ($payouts): ?>
                 <div class="table-wrap">
-                  <table class="table">
+                  <table class="table table--stack">
                     <thead><tr><th>Reference</th><th class="num">Amount</th><th>Status</th></tr></thead>
                     <tbody>
                       <?php foreach ($payouts as $po): ?>
