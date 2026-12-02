@@ -46,6 +46,10 @@ define('CURRENCY_SYMBOL', env('CURRENCY_SYMBOL', '$'));
 // 3. MAIL
 // ---------------------------------------------------------------------------
 /**
+ * All of these can also be set in Admin > Integrations, which stores them in
+ * the database and overrides what is here. Only SMTP_PASS is treated as a
+ * secret: set in .env it is pinned and the panel cannot change it.
+ *
  * MAIL_TRANSPORT options:
  *   'mail' - PHP mail(). The right choice on almost every cPanel host.
  *   'smtp' - authenticated SMTP using the SMTP_* values below.

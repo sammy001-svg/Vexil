@@ -72,7 +72,81 @@ if (is_post()) {
             audit('integrations.mpesa', null, null, array('env' => $env));
             flash('success', 'M-Pesa settings saved. Test the credentials below before taking payments.');
 
+        // --------------------------------------------------------------- Email
+        } elseif ($action === 'save_mail') {
+            $transport = input('mail_transport');
+            if (!in_array($transport, array('log', 'mail', 'smtp'), true)) {
+                $transport = 'log';
+            }
+
+            $from = trim(input('mail_from'));
+            if ($from !== '' && !filter_var($from, FILTER_VALIDATE_EMAIL)) {
+                throw new RuntimeException('The From address is not a valid email address.');
+            }
+            $reply = trim(input('mail_reply_to'));
+            if ($reply !== '' && !filter_var($reply, FILTER_VALIDATE_EMAIL)) {
+                throw new RuntimeException('The Reply-To address is not a valid email address.');
+            }
+            $bcc = trim(input('mail_bcc'));
+            if ($bcc !== '' && !filter_var($bcc, FILTER_VALIDATE_EMAIL)) {
+                throw new RuntimeException('The blind-copy address is not a valid email address.');
+            }
+
+            // Sending as an address on a domain you do not control is the
+            // single most common reason donor mail lands in spam, so say so
+            // rather than letting it be discovered weeks later.
+            if ($transport !== 'log' && $from !== '') {
+                $domain = strtolower(substr(strrchr($from, '@'), 1));
+                $free   = array('gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'live.com', 'icloud.com');
+                if (in_array($domain, $free, true)) {
+                    flash('info', 'Heads up: sending as <code>' . e($from) . '</code> means every donor '
+                        . 'email claims to come from ' . e($domain) . ', which that provider has not '
+                        . 'authorised you to do. Most will land in spam. Use an address on your own '
+                        . 'domain for the From line and put this one in Reply-To.');
+                }
+            }
+
+            if (!cred_locked('MAIL_TRANSPORT')) { cred_save('MAIL_TRANSPORT', $transport, false); }
+
+            foreach (array(
+                'MAIL_FROM'       => $from,
+                'MAIL_FROM_NAME'  => trim(input('mail_from_name')),
+                'MAIL_REPLY_TO'   => $reply,
+                'MAIL_BCC_ADMIN'  => $bcc,
+                'SMTP_HOST'       => trim(input('smtp_host')),
+                'SMTP_USER'       => trim(input('smtp_user')),
+            ) as $name => $value) {
+                if (!cred_locked($name)) {
+                    cred_save($name, $value === '' ? '__CLEAR__' : $value, false);
+                }
+            }
+
+            if (!cred_locked('SMTP_PORT')) {
+                $port = (int) preg_replace('/\D/', '', input('smtp_port'));
+                if ($port < 1 || $port > 65535) {
+                    throw new RuntimeException('The SMTP port must be a number between 1 and 65535.');
+                }
+                cred_save('SMTP_PORT', $port, false);
+            }
+            if (!cred_locked('SMTP_SECURE')) {
+                $sec = input('smtp_secure');
+                cred_save('SMTP_SECURE', in_array($sec, array('tls', 'ssl', 'none'), true) ? $sec : 'tls', false);
+            }
+            // Not shown in the form, so a blank means "keep the saved one".
+            if (!cred_locked('SMTP_PASS')) { cred_save('SMTP_PASS', input('smtp_pass'), true); }
+
+            audit('integrations.mail', null, null, array('transport' => $transport));
+            flash('success', 'Email settings saved. Check the connection below before relying on it.');
+
         // -------------------------------------------------------------- Tests
+        } elseif ($action === 'check_mail') {
+            $res = mail_connection_check();
+            flash($res['ok'] ? 'success' : 'error', e($res['message']));
+
+        } elseif ($action === 'test_mail') {
+            $res = mail_test_send(trim(input('test_email')));
+            flash($res['ok'] ? 'success' : 'error', e($res['message']));
+
         } elseif ($action === 'test_mpesa') {
             $res = mpesa_test_credentials();
             flash($res['ok'] ? 'success' : 'error', e($res['message']));
@@ -91,6 +165,7 @@ require_once __DIR__ . '/_header.php';
 
 $sms   = sms_readiness();
 $mp    = mpesa_readiness();
+$mail  = mail_readiness();
 $admin = is_super_admin();
 
 /**
@@ -414,6 +489,197 @@ function src_note($const)
   </div>
 </div>
 
+<!-- ============================================================== Email -->
+<div class="panel" style="margin-top:1.4rem">
+  <div class="panel__head">
+    <h2>Email</h2>
+    <?= $mail['live'] ? badge('approved', 'Sending')
+        : ($mail['logging'] ? badge('cancelled', 'Log only') : badge('rejected', 'Not configured')) ?>
+  </div>
+  <div class="panel__body">
+
+    <?php if ($mail['logging']): ?>
+      <div class="callout callout--warn mb-2">
+        Transport is <strong>log only</strong>: every message is written to the email log and
+        nothing leaves the server. Donors receive nothing. Switch to SMTP below to send for real.
+      </div>
+    <?php elseif ($mail['missing']): ?>
+      <div class="callout callout--warn mb-2">
+        Email is set to <strong><?= e($mail['transport']) ?></strong> but still needs:
+        <strong><?= e(implode(', ', $mail['missing'])) ?></strong>.
+      </div>
+    <?php else: ?>
+      <div class="callout callout--ok mb-2">
+        Sending as <strong><?= e($mail['from_name']) ?> &lt;<?= e($mail['from']) ?>&gt;</strong>
+        <?php if ($mail['transport'] === 'smtp'): ?>
+          through <code><?= e($mail['host']) ?>:<?= (int) $mail['port'] ?></code>
+          (<?= e($mail['secure'] === 'none' ? 'no encryption' : strtoupper($mail['secure'])) ?>)
+        <?php else: ?>
+          using the server's own <code>mail()</code>
+        <?php endif; ?>
+      </div>
+    <?php endif; ?>
+
+    <div class="admin-cols">
+      <div>
+        <form method="post" data-guard>
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="save_mail">
+
+          <div class="field">
+            <label class="label" for="mail_transport">How email is sent <?= src_note('MAIL_TRANSPORT') ?></label>
+            <select class="select" id="mail_transport" name="mail_transport"<?= cred_locked('MAIL_TRANSPORT') || !$admin ? ' disabled' : '' ?>>
+              <option value="smtp"<?= $mail['transport'] === 'smtp' ? ' selected' : '' ?>>SMTP &mdash; your mailbox or relay (recommended)</option>
+              <option value="mail"<?= $mail['transport'] === 'mail' ? ' selected' : '' ?>>PHP mail() &mdash; whatever the server provides</option>
+              <option value="log"<?= $mail['transport'] === 'log' ? ' selected' : '' ?>>Log only &mdash; record, do not send</option>
+            </select>
+            <span class="hint">
+              SMTP is the one to use on cPanel: create a mailbox such as
+              <code>no-reply@yourdomain.com</code> and sign in as it below. <code>mail()</code>
+              works on some hosts but is widely treated as spam because nothing authenticates it.
+            </span>
+          </div>
+
+          <div class="field">
+            <label class="label" for="mail_from">From address <?= src_note('MAIL_FROM') ?></label>
+            <input class="input" type="email" id="mail_from" name="mail_from"
+                   value="<?= e($mail['from']) ?>" placeholder="no-reply@yourdomain.com"
+                   <?= cred_locked('MAIL_FROM') || !$admin ? 'disabled' : '' ?>>
+            <span class="hint">
+              Must be on a domain you control, or donor mail will be filtered as forgery.
+            </span>
+          </div>
+
+          <div class="field">
+            <label class="label" for="mail_from_name">From name <?= src_note('MAIL_FROM_NAME') ?></label>
+            <input class="input" type="text" id="mail_from_name" name="mail_from_name"
+                   value="<?= e($mail['from_name']) ?>" placeholder="Vexil Donor Services"
+                   <?= cred_locked('MAIL_FROM_NAME') || !$admin ? 'disabled' : '' ?>>
+          </div>
+
+          <div class="field">
+            <label class="label" for="mail_reply_to">Reply-To <?= src_note('MAIL_REPLY_TO') ?></label>
+            <input class="input" type="email" id="mail_reply_to" name="mail_reply_to"
+                   value="<?= e($mail['reply_to']) ?>" placeholder="donors@yourdomain.com"
+                   <?= cred_locked('MAIL_REPLY_TO') || !$admin ? 'disabled' : '' ?>>
+            <span class="hint">Where a donor's reply goes. Usually a mailbox someone reads.</span>
+          </div>
+
+          <div class="field">
+            <label class="label" for="mail_bcc">Blind-copy every message to <?= src_note('MAIL_BCC_ADMIN') ?></label>
+            <input class="input" type="email" id="mail_bcc" name="mail_bcc"
+                   value="<?= e($mail['bcc']) ?>" placeholder="optional"
+                   <?= cred_locked('MAIL_BCC_ADMIN') || !$admin ? 'disabled' : '' ?>>
+            <span class="hint">
+              Optional archive copy. Leave blank unless you need it &mdash; it doubles your
+              sending volume and copies donor correspondence to a second mailbox.
+            </span>
+          </div>
+
+          <hr style="border:0;border-top:1px solid var(--line);margin:1.2rem 0">
+          <p class="muted" style="font-size:.86rem;margin-top:0">
+            The rest applies only when the transport is <strong>SMTP</strong>.
+          </p>
+
+          <div class="field">
+            <label class="label" for="smtp_host">SMTP host <?= src_note('SMTP_HOST') ?></label>
+            <input class="input" type="text" id="smtp_host" name="smtp_host"
+                   value="<?= e($mail['host']) ?>" placeholder="mail.yourdomain.com"
+                   <?= cred_locked('SMTP_HOST') || !$admin ? 'disabled' : '' ?>>
+            <span class="hint">On cPanel this is usually <code>mail.yourdomain.com</code>.</span>
+          </div>
+
+          <div class="grid--split" style="--split:1fr 1fr;display:grid;gap:.9rem">
+            <div class="field">
+              <label class="label" for="smtp_port">Port <?= src_note('SMTP_PORT') ?></label>
+              <input class="input" type="number" id="smtp_port" name="smtp_port" min="1" max="65535"
+                     value="<?= (int) $mail['port'] ?>"
+                     <?= cred_locked('SMTP_PORT') || !$admin ? 'disabled' : '' ?>>
+            </div>
+            <div class="field">
+              <label class="label" for="smtp_secure">Encryption <?= src_note('SMTP_SECURE') ?></label>
+              <select class="select" id="smtp_secure" name="smtp_secure"<?= cred_locked('SMTP_SECURE') || !$admin ? ' disabled' : '' ?>>
+                <option value="tls"<?= $mail['secure'] === 'tls' ? ' selected' : '' ?>>STARTTLS (port 587)</option>
+                <option value="ssl"<?= $mail['secure'] === 'ssl' ? ' selected' : '' ?>>SSL (port 465)</option>
+                <option value="none"<?= $mail['secure'] === 'none' ? ' selected' : '' ?>>None (port 25)</option>
+              </select>
+            </div>
+          </div>
+          <span class="hint" style="display:block;margin:-.3rem 0 .9rem">
+            Port and encryption go together: 587 with STARTTLS, or 465 with SSL. Mixing them is
+            the usual reason a connection hangs or is refused.
+          </span>
+
+          <div class="field">
+            <label class="label" for="smtp_user">Username <?= src_note('SMTP_USER') ?></label>
+            <input class="input" type="text" id="smtp_user" name="smtp_user" autocomplete="off"
+                   value="<?= e($mail['user']) ?>" placeholder="usually the full email address"
+                   <?= cred_locked('SMTP_USER') || !$admin ? 'disabled' : '' ?>>
+          </div>
+
+          <div class="field">
+            <label class="label" for="smtp_pass">Password <?= src_note('SMTP_PASS') ?></label>
+            <input class="input" type="password" id="smtp_pass" name="smtp_pass" autocomplete="new-password"
+                   placeholder="<?= cred('SMTP_PASS', '') !== ''
+                                    ? 'Saved - type to replace'
+                                    : 'The mailbox password' ?>"
+                   <?= cred_locked('SMTP_PASS') || !$admin ? 'disabled' : '' ?>>
+            <span class="hint">
+              Stored encrypted. Leave blank to keep the saved one. If your provider uses
+              two-factor sign-in, this needs to be an app password, not your normal one.
+            </span>
+          </div>
+
+          <?php if ($admin): ?>
+            <button class="btn btn--block" type="submit" data-busy="Saving...">Save email settings</button>
+          <?php endif; ?>
+        </form>
+      </div>
+
+      <div>
+        <form method="post">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="check_mail">
+          <button class="btn btn--outline btn--block" type="submit" data-busy="Checking..."
+                  <?= $admin ? '' : 'disabled' ?>>
+            Check the connection without sending
+          </button>
+          <span class="hint" style="display:block;margin-top:.5rem">
+            Opens the SMTP conversation, proves the host, port, encryption and login, then hangs
+            up. Answers "are my settings right?" without waiting on a message that may be
+            filtered.
+          </span>
+        </form>
+
+        <form method="post" style="margin-top:1.2rem">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="test_mail">
+          <div class="field">
+            <label class="label" for="test_email">Send a test message to</label>
+            <input class="input" type="email" id="test_email" name="test_email"
+                   value="<?= e(current_user()['email']) ?>" required
+                   <?= $admin ? '' : 'disabled' ?>>
+          </div>
+          <button class="btn btn--block" type="submit" data-busy="Sending..."
+                  <?= $admin ? '' : 'disabled' ?>>Send a test email</button>
+          <span class="hint" style="display:block;margin-top:.5rem">
+            Goes out exactly as a donor's would, and is recorded in
+            <a href="<?= e(url('admin/emails.php')) ?>">the email log</a>.
+          </span>
+        </form>
+
+        <div class="callout mt-2" style="margin-top:1.4rem;font-size:.88rem">
+          <strong>If mail sends but never arrives</strong>, the settings here are fine and the
+          problem is that receiving servers do not trust your domain. Add an
+          <strong>SPF</strong> record authorising your host to send for it, and
+          <strong>DKIM</strong> to sign it &mdash; cPanel creates both under
+          <em>Email Deliverability</em>. Until then expect donor mail to land in spam.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="panel mt-2" style="margin-top:1.4rem">
   <div class="panel__head"><h2>Where these values come from</h2></div>
   <div class="panel__body">
@@ -421,13 +687,13 @@ function src_note($const)
       <thead><tr><th>Kind</th><th>Which wins</th><th>Why</th></tr></thead>
       <tbody>
         <tr>
-          <td class="table__primary">Secrets<span class="table__sub">API key, consumer key and secret, passkey</span></td>
+          <td class="table__primary">Secrets<span class="table__sub">API key, consumer key and secret, passkey, mailbox password</span></td>
           <td><code>.env</code> &rarr; this page</td>
           <td>A secret pinned in <code>.env</code> cannot be changed from here, so a stolen admin
               session cannot swap your live payment keys for someone else's.</td>
         </tr>
         <tr>
-          <td class="table__primary">Settings<span class="table__sub">driver, environment, shortcode, sender ID, toggles</span></td>
+          <td class="table__primary">Settings<span class="table__sub">driver, transport, environment, shortcode, sender ID, mail addresses, toggles</span></td>
           <td>this page &rarr; <code>.env</code></td>
           <td>These are switches an operator flips day to day. <code>.env</code> supplies the
               starting default; saving here replaces it, and clearing a value falls back to it.</td>

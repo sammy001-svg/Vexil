@@ -216,6 +216,43 @@ one sends a real (chargeable) message.
 
 ---
 
+## 6A. Email
+
+Email is set up in **Admin → Integrations**, with no file editing. Three transports:
+
+| Transport | What it does |
+|---|---|
+| **SMTP** | Signs in to a mailbox and sends through it. Use this. |
+| **PHP mail()** | Hands the message to the server. Works on some hosts, widely filtered as spam because nothing authenticates it. |
+| **Log only** | Writes to the email log and transmits nothing. Right for a staging copy. |
+
+On cPanel: create a mailbox such as `no-reply@yourdomain.com`, then use
+`mail.yourdomain.com` on port 587 with STARTTLS, signing in as the full address.
+
+Two tools sit beside the form:
+
+- **Check the connection without sending** opens the SMTP conversation, proves the host, port,
+  encryption and login, then hangs up. A test message that never arrives cannot tell you
+  whether the login failed or a spam filter ate it; this answers the first half in a second.
+- **Send a test email** goes out exactly as a donor's would and is recorded in the email log.
+
+Every value except the password can also come from `.env`
+(`MAIL_TRANSPORT`, `MAIL_FROM`, `MAIL_FROM_NAME`, `MAIL_REPLY_TO`, `MAIL_BCC_ADMIN`,
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`); the panel overrides it. `SMTP_PASS` is
+a secret, so a value in `.env` is pinned and the panel cannot change it.
+
+### If mail sends but never arrives
+
+The settings are fine and the receiving servers do not trust your domain. Add an **SPF**
+record authorising your host to send for it and **DKIM** to sign it — cPanel creates both
+under *Email Deliverability*. Until then, expect donor mail to land in spam.
+
+Sending as a `gmail.com` or `yahoo.com` address makes this certain rather than likely, because
+every message then claims to come from a domain that has not authorised you. The panel warns
+when you save one. Put your own domain in the From line and the free address in Reply-To.
+
+---
+
 ## 7. SMS notifications (Shanfix SMS)
 
 Vexil sends a short SMS alongside the email at every moment that matters.

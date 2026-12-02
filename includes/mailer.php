@@ -2,7 +2,7 @@
 /**
  * VEXIL - outgoing mail
  * ---------------------------------------------------------------------------
- * Three transports are supported through MAIL_TRANSPORT in config.php:
+ * Three transports, chosen in Admin > Integrations or by MAIL_TRANSPORT:
  *   mail  - PHP mail(), the normal choice on cPanel
  *   smtp  - authenticated SMTP (self-contained, no Composer needed)
  *   log   - write only, send nothing (development)
@@ -27,16 +27,18 @@ function send_mail($to, $subject, $html, array $opts = array())
 {
     $toName   = isset($opts['to_name'])  ? $opts['to_name']  : '';
     $template = isset($opts['template']) ? $opts['template'] : null;
-    $replyTo  = isset($opts['reply_to']) ? $opts['reply_to'] : MAIL_REPLY_TO;
+    $replyTo  = isset($opts['reply_to']) ? $opts['reply_to'] : cred('MAIL_REPLY_TO', '');
 
     $status = 'logged';
     $error  = null;
 
     try {
-        if (MAIL_TRANSPORT === 'smtp') {
+        $transport = cred('MAIL_TRANSPORT', 'log');
+
+        if ($transport === 'smtp') {
             $ok     = mail_send_smtp($to, $toName, $subject, $html, $replyTo, $error);
             $status = $ok ? 'sent' : 'failed';
-        } elseif (MAIL_TRANSPORT === 'mail') {
+        } elseif ($transport === 'mail') {
             $ok     = mail_send_php($to, $toName, $subject, $html, $replyTo, $error);
             $status = $ok ? 'sent' : 'failed';
         } else {
@@ -93,12 +95,12 @@ function mail_headers($replyTo)
     $h[] = 'MIME-Version: 1.0';
     $h[] = 'Content-Type: text/html; charset=UTF-8';
     $h[] = 'Content-Transfer-Encoding: 8bit';
-    $h[] = 'From: ' . mail_encode_name(MAIL_FROM_NAME) . ' <' . MAIL_FROM . '>';
+    $h[] = 'From: ' . mail_encode_name(cred('MAIL_FROM_NAME', 'Vexil')) . ' <' . cred('MAIL_FROM', '') . '>';
     if ($replyTo) {
         $h[] = 'Reply-To: ' . $replyTo;
     }
-    if (MAIL_BCC_ADMIN !== '') {
-        $h[] = 'Bcc: ' . MAIL_BCC_ADMIN;
+    if (cred('MAIL_BCC_ADMIN', '') !== '') {
+        $h[] = 'Bcc: ' . cred('MAIL_BCC_ADMIN', '');
     }
     $h[] = 'X-Mailer: Vexil Donor Platform';
     return $h;
@@ -115,7 +117,7 @@ function mail_send_php($to, $toName, $subject, $html, $replyTo, &$error)
 {
     $headers  = implode("\r\n", mail_headers($replyTo));
     $subjEnc  = '=?UTF-8?B?' . base64_encode($subject) . '?=';
-    $envelope = '-f' . MAIL_FROM;
+    $envelope = '-f' . cred('MAIL_FROM', '');
 
     $ok = @mail($to, $subjEnc, $html, $headers, $envelope);
     if (!$ok) {
@@ -129,13 +131,54 @@ function mail_send_php($to, $toName, $subject, $html, $replyTo, &$error)
 }
 
 /** Minimal but complete SMTP client with STARTTLS and AUTH LOGIN. */
+/**
+ * The hostname this server announces itself as, for EHLO and for Message-ID.
+ *
+ * It must be a bare hostname: no port, no scheme, no path. Stripping the
+ * punctuation out of "example.com:8080" leaves "example.com8080", which is
+ * not a name any server will recognise, and an invalid Message-ID domain is
+ * the kind of thing spam filters quietly count against you.
+ *
+ * The From address is the best source, since its domain is one the operator
+ * actually controls; the site URL and the request host are fallbacks.
+ */
+function mail_hostname()
+{
+    $from = (string) cred('MAIL_FROM', '');
+    if (strpos($from, '@') !== false) {
+        $domain = substr(strrchr($from, '@'), 1);
+        if (preg_match('/^[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/', $domain)) {
+            return strtolower($domain);
+        }
+    }
+
+    foreach (array(parse_url(base_url(), PHP_URL_HOST),
+                   isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '') as $candidate) {
+        $host = preg_replace('/:\d+$/', '', (string) $candidate);
+        $host = preg_replace('/[^A-Za-z0-9.\-]/', '', $host);
+        if ($host !== '') {
+            return strtolower($host);
+        }
+    }
+
+    return 'localhost';
+}
+
 function mail_send_smtp($to, $toName, $subject, $html, $replyTo, &$error)
 {
-    $host    = SMTP_HOST;
-    $port    = (int) SMTP_PORT;
+    $host    = trim((string) cred('SMTP_HOST', ''));
+    $port    = (int) cred('SMTP_PORT', 587);
+    $secure  = strtolower(trim((string) cred('SMTP_SECURE', 'tls')));
+    $user    = (string) cred('SMTP_USER', '');
+    $from    = (string) cred('MAIL_FROM', '');
     $timeout = 20;
 
-    if (SMTP_SECURE === 'ssl') {
+    if ($host === '') {
+        $error = 'No SMTP host is configured. Set it in Admin > Integrations.';
+        return false;
+    }
+
+    if ($secure === 'ssl') {
         $host = 'ssl://' . $host;
     }
 
@@ -170,11 +213,11 @@ function mail_send_smtp($to, $toName, $subject, $html, $replyTo, &$error)
 
     if (!$expect($read(), 220)) { fclose($socket); return false; }
 
-    $ehloHost = isset($_SERVER['HTTP_HOST']) ? preg_replace('/[^A-Za-z0-9.\-]/', '', $_SERVER['HTTP_HOST']) : 'localhost';
-    $write('EHLO ' . ($ehloHost !== '' ? $ehloHost : 'localhost'));
+    $ehloHost = mail_hostname();
+    $write('EHLO ' . $ehloHost);
     if (!$expect($read(), 250)) { fclose($socket); return false; }
 
-    if (SMTP_SECURE === 'tls') {
+    if ($secure === 'tls') {
         $write('STARTTLS');
         if (!$expect($read(), 220)) { fclose($socket); return false; }
         if (!@stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
@@ -182,25 +225,25 @@ function mail_send_smtp($to, $toName, $subject, $html, $replyTo, &$error)
             fclose($socket);
             return false;
         }
-        $write('EHLO ' . ($ehloHost !== '' ? $ehloHost : 'localhost'));
+        $write('EHLO ' . $ehloHost);
         if (!$expect($read(), 250)) { fclose($socket); return false; }
     }
 
-    if (SMTP_USER !== '') {
+    if ($user !== '') {
         $write('AUTH LOGIN');
         if (!$expect($read(), 334)) { fclose($socket); return false; }
-        $write(base64_encode(SMTP_USER));
+        $write(base64_encode($user));
         if (!$expect($read(), 334)) { fclose($socket); return false; }
-        $write(base64_encode(SMTP_PASS));
+        $write(base64_encode((string) cred('SMTP_PASS', '')));
         if (!$expect($read(), 235)) { fclose($socket); return false; }
     }
 
-    $write('MAIL FROM:<' . MAIL_FROM . '>');
+    $write('MAIL FROM:<' . $from . '>');
     if (!$expect($read(), 250)) { fclose($socket); return false; }
 
     $recipients = array($to);
-    if (MAIL_BCC_ADMIN !== '') {
-        $recipients[] = MAIL_BCC_ADMIN;
+    if (cred('MAIL_BCC_ADMIN', '') !== '') {
+        $recipients[] = cred('MAIL_BCC_ADMIN', '');
     }
     foreach ($recipients as $rcpt) {
         $write('RCPT TO:<' . $rcpt . '>');
@@ -214,7 +257,7 @@ function mail_send_smtp($to, $toName, $subject, $html, $replyTo, &$error)
         'Date: ' . date('r'),
         'To: ' . ($toName !== '' ? mail_encode_name($toName) . ' <' . $to . '>' : $to),
         'Subject: =?UTF-8?B?' . base64_encode($subject) . '?=',
-        'Message-ID: <' . random_hex(12) . '@' . (isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'vexil') . '>',
+        'Message-ID: <' . random_hex(12) . '@' . mail_hostname() . '>',
     );
     $headers = array_merge($headers, mail_headers($replyTo));
 
@@ -296,8 +339,8 @@ function mail_layout($heading, $bodyHtml, $cta = null)
       . '<div style="border-top:1px solid ' . $line . ';padding-top:18px;font:400 12px/1.6 Helvetica,Arial,sans-serif;color:' . $muted . '">'
       . '<p style="margin:0 0 8px">' . e(APP_LEGAL_NAME) . ' &mdash; ' . e(setting('address_us', '')) . '</p>'
       . '<p style="margin:0 0 8px">Collection suite: ' . e(setting('address_ke', '')) . '</p>'
-      . '<p style="margin:0 0 8px">Questions? Write to <a href="mailto:' . e(setting('contact_email', MAIL_REPLY_TO)) . '" '
-      . 'style="color:' . $brand . '">' . e(setting('contact_email', MAIL_REPLY_TO)) . '</a> '
+      . '<p style="margin:0 0 8px">Questions? Write to <a href="mailto:' . e(setting('contact_email', cred('MAIL_REPLY_TO', ''))) . '" '
+      . 'style="color:' . $brand . '">' . e(setting('contact_email', cred('MAIL_REPLY_TO', ''))) . '</a> '
       . 'or call ' . e(setting('contact_phone_us', '')) . '.</p>'
       . '<p style="margin:12px 0 0;color:#8A9BA8">This message is confidential and intended only for the named recipient. '
       . '&copy; ' . $year . ' ' . e(APP_LEGAL_NAME) . '. All rights reserved.</p>'
@@ -556,8 +599,8 @@ function mail_payment_received(array $user, array $payment)
       . 'application, and your initial screening appointment. It is separate from the '
       . 'compensation you earn per approved collection, which is paid to you in US dollars.</p>'
       . '<p>If you believe this payment was taken in error, contact us straight away at '
-      . '<a href="mailto:' . e(setting('contact_email', MAIL_REPLY_TO)) . '" style="color:#0B5D8A">'
-      . e(setting('contact_email', MAIL_REPLY_TO)) . '</a>.</p>';
+      . '<a href="mailto:' . e(setting('contact_email', cred('MAIL_REPLY_TO', ''))) . '" style="color:#0B5D8A">'
+      . e(setting('contact_email', cred('MAIL_REPLY_TO', ''))) . '</a>.</p>';
 
     return send_mail($user['email'], 'Receipt for your Vexil registration fee',
         mail_layout('Payment received', $body,
@@ -677,8 +720,8 @@ function mail_payout_requested(array $user, array $payout, array $bal)
       . '<p>Withdrawals are processed within three business days. You will get a second email, '
       . 'with a receipt, the moment the money leaves us.</p>'
       . '<p><strong>Not you?</strong> If you did not make this request, contact us immediately at '
-      . '<a href="mailto:' . e(setting('contact_email', MAIL_REPLY_TO)) . '" style="color:#0B5D8A">'
-      . e(setting('contact_email', MAIL_REPLY_TO)) . '</a> and we will hold it.</p>';
+      . '<a href="mailto:' . e(setting('contact_email', cred('MAIL_REPLY_TO', ''))) . '" style="color:#0B5D8A">'
+      . e(setting('contact_email', cred('MAIL_REPLY_TO', ''))) . '</a> and we will hold it.</p>';
 
     return send_mail($user['email'], 'Withdrawal request received (' . $payout['reference'] . ')',
         mail_layout('Withdrawal requested', $body,

@@ -149,13 +149,20 @@ foreach ($fields as $group) {
         <div class="panel__body">
           <p class="muted" style="font-size:.88rem">
             These live in <code>includes/config.php</code> on the server and are not editable here,
-            because changing them wrongly would lock you out.
+            because changing them wrongly would lock you out. Email, SMS and M-Pesa are set up
+            under <a href="<?= e(url('admin/integrations.php')) ?>">Integrations</a>.
           </p>
           <dl class="definition">
             <dt>Database</dt><dd><?= e(DB_NAME) ?> @ <?= e(DB_HOST) ?></dd>
             <dt>Base URL</dt><dd><?= e(base_url()) ?></dd>
-            <dt>Mail transport</dt><dd><?= e(MAIL_TRANSPORT) ?></dd>
-            <dt>Mail from</dt><dd><?= e(MAIL_FROM) ?></dd>
+            <?php $mailR = mail_readiness(); ?>
+            <dt>Mail transport</dt>
+            <dd><?= e($mailR['transport']) ?>
+              <?= $mailR['live'] ? badge('approved', 'Sending')
+                  : ($mailR['logging'] ? badge('cancelled', 'Log only')
+                  : badge('rejected', 'Missing ' . e(implode(', ', $mailR['missing'])))) ?></dd>
+            <dt>Mail from</dt><dd><?= $mailR['from'] !== '' ? e($mailR['from'])
+                   : '<span class="muted">not set</span>' ?></dd>
             <dt>Currency</dt>
             <dd>
               <?= e(CURRENCY) ?> &middot; <?= currency_symbol() ?>

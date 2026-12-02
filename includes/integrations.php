@@ -195,6 +195,182 @@ function cred_save($name, $value, $isSecret = true)
 // ---------------------------------------------------------------------------
 
 /** Everything the SMS gateway needs, and whether it has it. */
+/**
+ * What the email setup looks like and whether it can actually send.
+ *
+ * 'log' is a working state, not a broken one - it records every message in
+ * the email log without transmitting, which is right for a staging copy. It
+ * is reported separately from 'not configured' so the two are never confused.
+ */
+function mail_readiness()
+{
+    $transport = cred('MAIL_TRANSPORT', 'log');
+    $from      = trim((string) cred('MAIL_FROM', ''));
+
+    $missing = array();
+    if ($from === '' || !filter_var($from, FILTER_VALIDATE_EMAIL)) {
+        $missing[] = 'a valid From address';
+    }
+    if ($transport === 'smtp') {
+        if (trim((string) cred('SMTP_HOST', '')) === '') { $missing[] = 'SMTP host'; }
+        if ((int) cred('SMTP_PORT', 0) <= 0)             { $missing[] = 'SMTP port'; }
+        // User and password are allowed to be empty: some relays authenticate
+        // by IP, so demanding them here would block a valid setup.
+    }
+
+    return array(
+        'transport' => $transport,
+        'live'      => $transport !== 'log' && empty($missing),
+        'logging'   => $transport === 'log',
+        'missing'   => $missing,
+        'from'      => $from,
+        'from_name' => cred('MAIL_FROM_NAME', ''),
+        'reply_to'  => cred('MAIL_REPLY_TO', ''),
+        'bcc'       => cred('MAIL_BCC_ADMIN', ''),
+        'host'      => cred('SMTP_HOST', ''),
+        'port'      => (int) cred('SMTP_PORT', 587),
+        'secure'    => strtolower((string) cred('SMTP_SECURE', 'tls')),
+        'user'      => cred('SMTP_USER', ''),
+    );
+}
+
+/**
+ * Open an SMTP conversation far enough to prove the host, the port, the
+ * encryption and the login all work, then hang up without sending anything.
+ *
+ * Worth having separately from a test message: a test message that never
+ * arrives leaves you unable to tell a refused login from a spam filter, and
+ * this answers the first half of that in a second or two.
+ */
+function mail_connection_check()
+{
+    $r = mail_readiness();
+
+    if ($r['transport'] !== 'smtp') {
+        return array('ok' => false, 'message' =>
+            'The transport is "' . $r['transport'] . '", which opens no connection. '
+          . 'There is nothing to check unless you switch to SMTP.');
+    }
+    if ($r['missing']) {
+        return array('ok' => false, 'message' => 'Still missing: ' . implode(', ', $r['missing']) . '.');
+    }
+
+    $host = $r['secure'] === 'ssl' ? 'ssl://' . $r['host'] : $r['host'];
+    $sock = @stream_socket_client($host . ':' . $r['port'], $errno, $errstr, 15);
+    if (!$sock) {
+        return array('ok' => false, 'message' =>
+            'Could not reach ' . $r['host'] . ':' . $r['port'] . ' - ' . $errstr . ' (' . $errno . '). '
+          . 'Check the host and port, and that your hosting allows outbound connections on it.');
+    }
+    stream_set_timeout($sock, 15);
+
+    $read = function () use ($sock) {
+        $out = '';
+        while (($line = fgets($sock, 1024)) !== false) {
+            $out .= $line;
+            if (strlen($line) < 4 || $line[3] === ' ') { break; }
+        }
+        return $out;
+    };
+    $code = function ($reply) { return (int) substr(trim($reply), 0, 3); };
+    $fail = function ($msg) use ($sock) {
+        @fwrite($sock, "QUIT\r\n");
+        @fclose($sock);
+        return array('ok' => false, 'message' => $msg);
+    };
+
+    $greeting = $read();
+    if ($code($greeting) !== 220) {
+        return $fail('The server answered "' . trim($greeting) . '" instead of a greeting.');
+    }
+
+    $ehlo = 'EHLO ' . (($h = parse_url(base_url(), PHP_URL_HOST)) ? $h : 'localhost');
+    @fwrite($sock, $ehlo . "\r\n");
+    $caps = $read();
+    if ($code($caps) !== 250) {
+        return $fail('The server refused EHLO: ' . trim($caps));
+    }
+
+    if ($r['secure'] === 'tls') {
+        @fwrite($sock, "STARTTLS\r\n");
+        $reply = $read();
+        if ($code($reply) !== 220) {
+            return $fail('STARTTLS was refused: ' . trim($reply)
+                . ' - the server may want "SSL" or "None" on this port instead.');
+        }
+        if (!@stream_socket_enable_crypto($sock, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+            return $fail('STARTTLS was accepted but the encrypted handshake failed. '
+                . 'This is usually a certificate your PHP installation does not trust.');
+        }
+        @fwrite($sock, $ehlo . "\r\n");
+        $caps = $read();
+        if ($code($caps) !== 250) {
+            return $fail('The server refused EHLO after STARTTLS: ' . trim($caps));
+        }
+    }
+
+    $detail = 'Connected to ' . $r['host'] . ':' . $r['port']
+            . ' over ' . ($r['secure'] === 'none' ? 'an unencrypted connection' : strtoupper($r['secure'])) . '.';
+
+    if ($r['user'] !== '') {
+        @fwrite($sock, "AUTH LOGIN\r\n");
+        if ($code($read()) !== 334) {
+            return $fail($detail . ' The server would not start a login - it may not accept '
+                . 'AUTH LOGIN, or may require encryption first.');
+        }
+        @fwrite($sock, base64_encode($r['user']) . "\r\n");
+        if ($code($read()) !== 334) {
+            return $fail($detail . ' The server rejected the username.');
+        }
+        @fwrite($sock, base64_encode((string) cred('SMTP_PASS', '')) . "\r\n");
+        $authReply = $read();
+        if ($code($authReply) !== 235) {
+            return $fail($detail . ' Signing in as ' . $r['user'] . ' failed: ' . trim($authReply)
+                . ' - check the password, and whether this mailbox needs an app password.');
+        }
+        $detail .= ' Signed in as ' . $r['user'] . '.';
+    } else {
+        $detail .= ' No username set, so no login was attempted.';
+    }
+
+    @fwrite($sock, "QUIT\r\n");
+    @fclose($sock);
+
+    return array('ok' => true, 'message' => $detail . ' Nothing was sent.');
+}
+
+/** Send a real message and report what the transport said. */
+function mail_test_send($to)
+{
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        return array('ok' => false, 'message' => 'That is not a valid email address.');
+    }
+
+    $r  = mail_readiness();
+    $ok = mail_custom(
+        array('full_name' => 'Administrator', 'email' => $to),
+        'Vexil email test',
+        'This is a test message from your donor platform. If you are reading it, email is '
+      . 'configured correctly and your donors will receive their notifications.'
+    );
+
+    $row = one('SELECT status, error FROM email_log ORDER BY id DESC LIMIT 1');
+
+    if ($r['logging']) {
+        return array('ok' => true, 'message' =>
+            'Recorded in the email log, but nothing was transmitted: the transport is "log". '
+          . 'Switch it to SMTP or PHP mail to send for real.');
+    }
+    if ($ok) {
+        return array('ok' => true, 'message' =>
+            'Handed to the "' . $r['transport'] . '" transport for ' . $to . '. If it does not '
+          . 'arrive, check the spam folder before changing anything here - delivery is out of '
+          . 'our hands once the server accepts it.');
+    }
+    return array('ok' => false, 'message' =>
+        $row && $row['error'] ? $row['error'] : 'The transport refused the message.');
+}
+
 function sms_readiness()
 {
     $driver   = cred('SMS_DRIVER', 'log');

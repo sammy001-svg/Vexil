@@ -17,15 +17,15 @@ if (is_post()) {
                 'Mail is working',
                 '<p>This is a test message from your Vexil installation.</p>'
                 . mail_detail_rows(array(
-                    'Transport' => MAIL_TRANSPORT,
-                    'From'      => MAIL_FROM,
+                    'Transport' => cred('MAIL_TRANSPORT', 'log'),
+                    'From'      => cred('MAIL_FROM', ''),
                     'Sent at'   => date('j F Y, g:i A'),
                     'Server'    => isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'cli',
                 ))
                 . '<p>If this arrived in the inbox rather than the spam folder, donor emails will '
                 . 'reach your donors too.</p>'
             ), array('template' => 'test'));
-            $ok ? flash('success', 'Test message handed to the "' . MAIL_TRANSPORT . '" transport for ' . e($to) . '.')
+            $ok ? flash('success', 'Test message handed to the "' . e(cred('MAIL_TRANSPORT', 'log')) . '" transport for ' . e($to) . '.')
                 : flash('error', 'The transport refused the message. Check the log row below for the error.');
         }
     }
@@ -59,16 +59,18 @@ foreach (array('sent', 'failed', 'logged') as $k) {
 }
 ?>
 
-<div class="callout <?= MAIL_TRANSPORT === 'log' ? 'callout--warn' : '' ?>" style="margin-bottom:1.3rem">
-  <strong>Mail transport: <?= e(MAIL_TRANSPORT) ?></strong>
-  <?php if (MAIL_TRANSPORT === 'log'): ?>
+<?php $mailR = mail_readiness(); ?>
+<div class="callout <?= $mailR['logging'] ? 'callout--warn' : '' ?>" style="margin-bottom:1.3rem">
+  <strong>Mail transport: <?= e($mailR['transport']) ?></strong>
+  <?php if ($mailR['logging']): ?>
     &mdash; nothing is actually being delivered. Messages are recorded here only.
     Set <code>MAIL_TRANSPORT</code> to <code>mail</code> in <code>includes/config.php</code> when
     you go live on cPanel.
-  <?php elseif (MAIL_TRANSPORT === 'mail'): ?>
-    &mdash; using PHP mail(). Sending from <code><?= e(MAIL_FROM) ?></code>.
+  <?php elseif ($mailR['transport'] === 'mail'): ?>
+    &mdash; using PHP mail(). Sending from <code><?= e($mailR['from']) ?></code>.
   <?php else: ?>
-    &mdash; using SMTP at <code><?= e(SMTP_HOST) ?>:<?= (int) SMTP_PORT ?></code>.
+    &mdash; using SMTP at <code><?= e($mailR['host']) ?>:<?= (int) $mailR['port'] ?></code>
+    as <code><?= e($mailR['from']) ?></code>.
   <?php endif; ?>
 </div>
 
