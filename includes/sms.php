@@ -155,14 +155,21 @@ function sms_user(array $user, $message, $template = null)
 /**
  * The Shanfix send endpoint.
  *
- * The API answers at /api/v1/sendsms (and /api/v1/sendsms.php, which is a
- * route rather than a file). Operators routinely paste just the portal host
- * instead, which would otherwise 404 or return an HTML login page, so a URL
- * carrying no path of its own gets the send path added.
+ * The send path, including the .php. Both spellings are routes rather than
+ * files in the current platform, but a live Shanfix install serves only the
+ * .php one - the extensionless form returns the web server's own 404, not the
+ * API's. Defaulting to the form that is known to work beats defaulting to the
+ * tidier one that is not.
+ */
+define('SHANFIX_SEND_PATH', '/api/v1/sendsms.php');
+
+/**
+ * The full send address.
  *
- * Only a bare host is completed. A URL with any path is left exactly as
- * given: guessing at one would mangle a perfectly good endpoint that happens
- * not to be spelled the way we expect.
+ * Operators routinely paste just the portal host, which would otherwise 404
+ * or return an HTML login page, so a URL carrying no path of its own gets the
+ * send path added. A URL with any path is left exactly as given: guessing at
+ * one would mangle a perfectly good endpoint spelled some other way.
  */
 function shanfix_endpoint()
 {
@@ -176,7 +183,7 @@ function shanfix_endpoint()
         return $url;
     }
 
-    return rtrim($url, '/') . '/api/v1/sendsms';
+    return rtrim($url, '/') . SHANFIX_SEND_PATH;
 }
 
 /**
@@ -448,10 +455,11 @@ function sms_http_error_text($httpCode, $body, $url = '')
              . 'must match a pair on the API page of your Shanfix Bulk SMS portal.',
         403 => 'The credentials are valid but the account is suspended. Check its balance '
              . 'and standing in the Shanfix portal.',
-        404 => 'There is nothing at that address. Either the host is not where your Shanfix '
-             . 'Bulk SMS platform lives, or the platform sits under a path and the URL needs '
-             . 'that prefix. Press "Find the right address" in Admin > Integrations and Vexil '
-             . 'will work it out.',
+        404 => 'There is nothing at that address. The commonest cause is the missing ".php": '
+             . 'a live Shanfix install serves /api/v1/sendsms.php, and the extensionless '
+             . 'spelling gets a 404 from the web server rather than from the API. Press '
+             . '"Find the right address" in '
+             . 'Admin > Integrations and Vexil will locate it.',
         429 => 'Too many requests in one minute (the limit is 60 single sends). This one was '
              . 'not sent; it will need sending again.',
         503 => 'Shanfix reports the SMS service is unavailable. Nothing is wrong at this end.',

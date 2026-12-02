@@ -84,7 +84,12 @@ define('SMS_DRIVER',  env('SMS_DRIVER', 'log'));           // 'shanfix' once the
 
 // Shanfix authenticates on BOTH a Client ID and an API key. A request missing
 // either one is refused with 401, so neither is optional.
-define('SHANFIX_SMS_URL',       env('SHANFIX_SMS_URL', ''));      // https://your-shanfix-host/api/v1/sendsms
+define('SHANFIX_SMS_URL',       env('SHANFIX_SMS_URL', ''));      // host, or .../api/v1/sendsms.php
+
+// Only needed where PHP has no CA bundle and you cannot edit php.ini. Leave
+// empty and storage/cacert.pem is used if present. Verification is never
+// switched off; this supplies the trust store, it does not skip the check.
+define('CA_BUNDLE',             env('CA_BUNDLE', ''));
 define('SHANFIX_SMS_CLIENT_ID', env('SHANFIX_SMS_CLIENT_ID', env('SHANFIX_SMS_USERNAME', '')));
 define('SHANFIX_SMS_KEY',       env('SHANFIX_SMS_KEY', ''));      // SECRET - the key for that Client ID
 define('SHANFIX_SMS_SENDER',    env('SHANFIX_SMS_SENDER', 'VEXIL')); // approved alphanumeric sender id

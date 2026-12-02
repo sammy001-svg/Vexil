@@ -18,6 +18,9 @@ includes/config.local.php
 storage/logs/*
 !storage/logs/.gitkeep
 storage/uploads/*
+# A CA bundle dropped in to fix TLS on a host with no trust store. Local to
+# that machine, and 200KB that would go stale in the repository.
+storage/cacert.pem
 !storage/uploads/.gitkeep
 
 # Cached Safaricom OAuth token - a live credential.

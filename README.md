@@ -274,7 +274,7 @@ SHANFIX_SMS_SENDER="VEXIL"           # an *approved* sender ID
 ### The wire format
 
 ```
-POST <host>/api/v1/sendsms
+POST <host>/api/v1/sendsms.php
 X-Client-Id: <client id>
 X-Api-Key:   <api key>
 {"to": "2547XXXXXXXX", "message": "...", "sender_id": "VEXIL"}
@@ -285,8 +285,10 @@ X-Api-Key:   <api key>
 
 The credentials go in both the headers and the body: the headers are what the gateway reads
 first, the body is its documented fallback and survives a proxy that strips unknown headers.
-`SHANFIX_SMS_URL` may be just the host — `/api/v1/sendsms` is appended when the URL carries
-no path of its own. A URL that already has a path is sent exactly as given.
+**The `.php` matters.** A live Shanfix install serves `/api/v1/sendsms.php` and returns the
+web server's own 404 on the extensionless spelling, so that is the default. `SHANFIX_SMS_URL`
+may be just the host and the rest is appended; a URL that already has a path is sent exactly
+as given.
 
 **The sender ID must be approved on your Shanfix account.** An unapproved one is refused with
 `400`, not 401 — a useful distinction, because the two failures look identical from the
@@ -326,12 +328,17 @@ people off regenerating credentials that were never the problem.
 - **Send without a sender ID** omits `sender_id` for that one message, so Shanfix uses your
   account default. It proves the credentials and the route work while your own sender ID is
   still being approved.
-- **Find the right address** (on Admin → Integrations) answers a `404`. It probes the free
-  balance endpoint at each address your URL could mean — the host root, every ancestor of the
-  path you entered, and a few common sub-paths such as `/sms` and `/bulksms` — and saves the
-  first that answers. Up to six addresses, nothing sent, nothing charged. If one of them
-  answers `401` it says so instead: the address is right and the credentials are the problem,
-  which is a different fix.
+- **Find the right address** (on Admin → Integrations) answers a `404`. It probes the balance
+  endpoint, in both spellings, at each address your URL could mean — the host root, every
+  ancestor of the path you entered, and a few common sub-paths such as `/sms` and `/bulksms`
+  — and saves the first that answers. It sends **no credentials**: the API replies
+  `401 Missing Client ID or API Key` to an empty request while a wrong address replies `404`,
+  and that difference is enough to locate it. So it works before any key is entered, and your
+  credentials are never posted to an address that has not been confirmed as the gateway.
+
+If nothing can be reached at all, it says so and gives the transport error rather than listing
+eight URLs — a server with no DNS or no CA bundle is not an addressing problem, and sending
+you off to rewrite a correct URL would waste your time.
 
 Every failed send names the address it asked for, so a `404` says what Vexil actually
 requested rather than leaving you to guess.
@@ -490,6 +497,16 @@ Whitelist the exact URL in the Daraja portal for your app.
 live status and settles the record automatically. Only use **Mark received** after you have
 seen the money in your own M-Pesa statement. **Waive the fee** releases an application without
 payment.
+
+---
+
+### If every outbound request fails with a certificate error
+
+PHP has no CA bundle. Certificate verification is never switched off to work around this — an
+unverified connection to a payment gateway is worse than a failed one — so the fix is to give
+it a trust store. Either point `CA_BUNDLE` at one, or download
+[cacert.pem](https://curl.se/ca/cacert.pem) into `storage/` and it is picked up automatically,
+with no `php.ini` access needed. Most Linux and cPanel hosts already have this set up.
 
 ---
 

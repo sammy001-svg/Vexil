@@ -508,18 +508,34 @@ function sms_account_check()
             'This server cannot make outbound HTTPS requests, so it cannot reach the gateway.');
     }
 
-    // Same host as the send address, different endpoint. Built from the host
-    // rather than by swapping a suffix: a send URL spelled any other way
-    // would otherwise leave this posting to the send endpoint, which is the
-    // one thing a check that promises to send nothing must never do.
+    // The balance endpoint sits beside the send one, so it is derived by
+    // renaming the last path segment. That keeps whatever prefix and .php the
+    // install actually uses, which rebuilding from the host would throw away.
     $send = shanfix_endpoint();
     $bits = parse_url($send);
     if (empty($bits['host'])) {
         return array('ok' => false, 'message' =>
             'The endpoint URL is not a valid address: ' . $send);
     }
-    $url = (isset($bits['scheme']) ? $bits['scheme'] : 'https') . '://' . $bits['host']
-         . (isset($bits['port']) ? ':' . $bits['port'] : '') . '/api/v1/balance';
+
+    $path = isset($bits['path']) ? $bits['path'] : '';
+    $url  = null;
+
+    if (preg_match('#^(.*/)sendsms(\.php)?$#i', $path, $m)) {
+        $url = (isset($bits['scheme']) ? $bits['scheme'] : 'https') . '://' . $bits['host']
+             . (isset($bits['port']) ? ':' . $bits['port'] : '')
+             . $m[1] . 'balance' . (isset($m[2]) ? $m[2] : '');
+    }
+
+    if ($url === null) {
+        // Not a path we recognise. Refuse rather than guess: posting to an
+        // unknown address is the one thing a check that promises to send
+        // nothing must never do.
+        return array('ok' => false, 'message' =>
+            'The endpoint does not end in /sendsms, so Vexil cannot work out where the '
+          . 'balance endpoint is without risking a send. Press "Find the right address" to '
+          . 'set it properly, or point it at .../api/v1/sendsms.php');
+    }
     $body = http_post_json($url, array('client_id' => $clientId, 'api_key' => $key), array(
         'Content-Type: application/json',
         'Accept: application/json',
@@ -617,28 +633,29 @@ function shanfix_candidate_bases()
 }
 
 /**
- * Try each candidate base until one answers the balance endpoint with our
- * credentials. Reads nothing, sends nothing, costs nothing.
+ * Find the API by asking each candidate address who it is - with no
+ * credentials at all.
+ *
+ * The API answers a request with no Client ID and no key with
+ * 401 "Unauthorized: Missing Client ID or API Key", while an address that is
+ * not the API answers 404 from the web server. That difference is enough to
+ * locate it, which means two good things: the search works before any key has
+ * been entered, and no credential is ever posted to an address we have not
+ * yet confirmed is the gateway.
+ *
+ * Both spellings are tried. A live Shanfix install serves /api/v1/balance.php
+ * and 404s on the extensionless form, so checking only the tidy one finds
+ * nothing on exactly the installs that need finding.
  *
  * @return array ok, message, and on success base and send_url
  */
 function shanfix_discover_endpoint()
 {
-    $clientId = shanfix_client_id();
-    $key      = trim((string) cred('SHANFIX_SMS_KEY', ''));
-
-    if ($clientId === '' || $key === '') {
-        return array('ok' => false, 'message' =>
-            'Enter the Client ID and the API key first - without them every address answers '
-          . '401 and nothing can be told apart.');
-    }
     if (!http_available()) {
         return array('ok' => false, 'message' =>
             'This server cannot make outbound HTTPS requests, so it cannot reach the gateway.');
     }
 
-    // Capped, and with a short timeout each: a slow or unresponsive host must
-    // not leave the operator staring at a loading page for a minute and a half.
     $bases = array_slice(shanfix_candidate_bases(), 0, 6);
     if (!$bases) {
         return array('ok' => false, 'message' =>
@@ -646,62 +663,66 @@ function shanfix_discover_endpoint()
           . 'host. Vexil works the rest out from there.');
     }
 
-    $headers = array(
-        'Content-Type: application/json',
-        'Accept: application/json',
-        'X-Client-Id: ' . $clientId,
-        'X-Api-Key: ' . $key,
-    );
-    $payload = array('client_id' => $clientId, 'api_key' => $key);
-    $tried   = array();
+    $headers   = array('Content-Type: application/json', 'Accept: application/json');
+    $tried     = array();
+    $transport = null;   // first "could not connect at all" reason
+    $reached   = false;  // did any address answer with an HTTP status?
 
     foreach ($bases as $base) {
-        $probe = $base . '/api/v1/balance';
-        $body  = http_post_json($probe, $payload, $headers, 6, $code, $err);
+        // .php first: it is what a live install serves.
+        foreach (array('.php', '') as $suffix) {
+            $probe = $base . '/api/v1/balance' . $suffix;
+            $body  = http_post_json($probe, array(), $headers, 6, $code, $err);
 
-        if ($body === false) {
-            $tried[] = $base . ' (unreachable)';
-            continue;
+            if ($body === false) {
+                if ($transport === null) {
+                    $transport = http_explain_error($err);
+                }
+                $tried[] = $probe . ' (could not connect)';
+                continue;
+            }
+            $reached = true;
+
+            $json = is_string($body) ? json_decode($body, true) : null;
+
+            // The API identifying itself: a JSON answer that knows it is
+            // missing credentials. An HTML 404 or a login page is not that.
+            $isApi = is_array($json) && array_key_exists('success', $json)
+                  && in_array((int) $code, array(200, 400, 401, 403), true);
+
+            if ($isApi) {
+                $send = $base . '/api/v1/sendsms' . $suffix;
+                return array(
+                    'ok'       => true,
+                    'base'     => $base,
+                    'suffix'   => $suffix,
+                    'send_url' => $send,
+                    'message'  => 'Found it: ' . $send
+                                . ($suffix === '.php'
+                                   ? ' - this install needs the .php, which is what the 404 was about.'
+                                   : '.'),
+                );
+            }
+
+            $tried[] = $probe . ' (HTTP ' . (int) $code . ')';
         }
+    }
 
-        $json = is_string($body) ? json_decode($body, true) : null;
-
-        if ($code >= 200 && $code < 300 && is_array($json) && !empty($json['success'])) {
-            return array(
-                'ok'       => true,
-                'base'     => $base,
-                'send_url' => $base . '/api/v1/sendsms',
-                'name'     => isset($json['client_name']) ? (string) $json['client_name'] : '',
-                'message'  => 'Found it: ' . $base . '/api/v1/sendsms'
-                            . (isset($json['client_name']) ? ' - the account is '
-                               . $json['client_name'] . '.' : '.'),
-            );
-        }
-
-        // A 401 or 403 means we reached the API and it knows what we are; the
-        // address is right and the credentials are the problem. Worth saying,
-        // because it is a different fix entirely.
-        if (in_array((int) $code, array(401, 403), true)) {
-            return array(
-                'ok'       => false,
-                'base'     => $base,
-                'send_url' => $base . '/api/v1/sendsms',
-                'message'  => 'The address is right - ' . $base . '/api/v1/sendsms answered, '
-                            . 'but refused the credentials: '
-                            . (is_array($json) ? sms_error_text($json) : 'HTTP ' . (int) $code)
-                            . '. Check the Client ID and API key against the API page of your portal.',
-            );
-        }
-
-        $tried[] = $base . ' (HTTP ' . (int) $code . ')';
+    // Nothing answered at all: the fault is this server's network or TLS, not
+    // the address. Listing eight URLs would send the operator rewriting a URL
+    // that was very likely correct.
+    if (!$reached && $transport !== null) {
+        return array('ok' => false, 'message' =>
+            'None of the addresses could be reached, so this is not about the URL. ' . $transport);
     }
 
     return array('ok' => false, 'message' =>
         'No Shanfix API answered at any address derived from what you entered. Tried: '
-      . implode(', ', array_slice($tried, 0, 6))
+      . implode(', ', array_slice($tried, 0, 8))
       . '. Open your Shanfix Bulk SMS portal and copy the address from its API page - it is the '
       . 'host you sign in to, which may not be your main website.');
 }
+
 
 function sms_test_credentials($toNumber)
 {

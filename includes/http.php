@@ -6,6 +6,34 @@
  * to stream wrappers, because some cPanel accounts have one and not the other.
  */
 
+/**
+ * A CA bundle to verify TLS against, or '' to use whatever the system has.
+ *
+ * Certificate verification is never switched off. Where a host has no trust
+ * store - a fresh Windows PHP, or a stripped-down container - the fix is to
+ * supply one, not to stop checking. Drop cacert.pem from https://curl.se/ca/
+ * into storage/ and it is picked up, with no php.ini access needed.
+ */
+function http_ca_bundle()
+{
+    static $path = null;
+    if ($path !== null) {
+        return $path;
+    }
+
+    $configured = defined('CA_BUNDLE') ? trim((string) CA_BUNDLE) : '';
+    if ($configured !== '' && is_readable($configured)) {
+        return $path = $configured;
+    }
+
+    $local = STORAGE_PATH . '/cacert.pem';
+    if (is_readable($local)) {
+        return $path = $local;
+    }
+
+    return $path = '';
+}
+
 /** True when this host can make outbound HTTPS requests at all. */
 function http_available()
 {
@@ -67,6 +95,15 @@ function http_explain_error($raw)
 {
     $r = strtolower((string) $raw);
 
+    // Already explained. Callers hand this to each other freely, and a second
+    // pass used to staple the same paragraph on twice.
+    if (strpos($r, ' -- this usually means') !== false
+        || strpos($r, ' -- the server has no working dns') !== false
+        || strpos($r, ' -- the remote service did not answer') !== false
+        || strpos($r, ' -- nothing is listening') !== false) {
+        return $raw;
+    }
+
     if (strpos($r, 'certificate') !== false || strpos($r, 'ssl') !== false) {
         return $raw . ' -- this usually means PHP has no CA bundle configured, '
              . 'not that the remote server is untrustworthy. Download cacert.pem from '
@@ -102,6 +139,10 @@ function http_request($method, $url, $body, array $headers, $timeout, &$code, &$
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
         );
+        $ca = http_ca_bundle();
+        if ($ca !== '') {
+            $opts[CURLOPT_CAINFO] = $ca;
+        }
         if (strtoupper($method) === 'POST') {
             $opts[CURLOPT_POST] = true;
             if ($body !== null) {
@@ -137,7 +178,11 @@ function http_request($method, $url, $body, array $headers, $timeout, &$code, &$
             'timeout'       => (int) $timeout,
             'ignore_errors' => true,
         ),
-        'ssl' => array('verify_peer' => true, 'verify_peer_name' => true),
+        'ssl' => array_filter(array(
+            'verify_peer'      => true,
+            'verify_peer_name' => true,
+            'cafile'           => http_ca_bundle(),
+        ), function ($v) { return $v !== ''; }),
     ));
 
     $response = @file_get_contents($url, false, $ctx);
