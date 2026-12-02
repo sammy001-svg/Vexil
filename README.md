@@ -290,6 +290,22 @@ people off regenerating credentials that were never the problem.
   account default. It proves the credentials and the route work while your own sender ID is
   still being approved.
 
+### An unapproved sender ID does not lose messages
+
+If Shanfix refuses a send because the sender ID is not approved, Vexil sends the message again
+immediately under the account default sender, and it arrives. Losing a donor's appointment
+reminder over a configuration detail would be the wrong trade.
+
+The fallback is never silent. Every admin page carries a standing warning naming the refused
+sender for as long as the problem lasts, the log row records that the message went out under a
+different sender, and the test box says so rather than claiming the configured one was used.
+The warning clears itself the moment a message is accepted under the configured sender, so it
+cannot outlive the fault.
+
+The retry fires only on that one failure — HTTP 400 whose message names the sender and says
+it is not approved. An invalid phone number, bad credentials or a rate limit all fail as they
+did before.
+
 ### The full lifecycle
 
 No state change a donor cares about is silent. Each one sends an **email**, an **SMS**, and an
