@@ -31,6 +31,7 @@ $navGroups = array(
     ),
     'Money' => array(
         array('payments.php',     'Registration Fees', $openFees),
+        array('fee-reminders.php','Unpaid Registrations', fee_reminder_count()),
         array('transactions.php', 'Ledger',        0),
         array('payouts.php',      'Payouts',       $pendingPays),
     ),
