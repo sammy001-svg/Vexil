@@ -140,6 +140,18 @@ $reason = mpesa_unavailable_reason();
   </div>
 </div>
 
+<?php $unpaidCnt = fee_reminder_count(); ?>
+<?php if ($unpaidCnt > 0): ?>
+  <div class="callout" style="margin-bottom:1.3rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+    <div>
+      <strong><?= (int) $unpaidCnt ?> registered donor<?= $unpaidCnt === 1 ? '' : 's' ?></strong>
+      ha<?= $unpaidCnt === 1 ? 's' : 've' ?> not yet completed registration payment.
+      Send SMS &amp; email reminders stating their KES benefit at the live exchange rate.
+    </div>
+    <a class="btn btn--sm" href="<?= e(url('admin/fee-reminders.php')) ?>">Send reminders at once</a>
+  </div>
+<?php endif; ?>
+
 <div class="tabs">
   <a href="<?= e(url('admin/payments.php')) ?>"<?= $status === '' ? ' class="is-active"' : '' ?>>All</a>
   <a href="<?= e(url('admin/payments.php?status=open')) ?>"<?= $status === 'open' ? ' class="is-active"' : '' ?>>Awaiting payment</a>

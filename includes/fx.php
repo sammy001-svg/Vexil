@@ -10,7 +10,10 @@
  *      always wins and is shown as "manual" everywhere it is used
  *   2. otherwise a live mid-market rate is fetched from a public feed and
  *      cached in settings for FX_TTL_HOURS
- *   3. a second, independent feed is tried when the first fails
+ *   3. a second, independent feed is queried to cross-check the rate (and
+ *      serves as fallback when the first feed is unreachable). If both feeds
+ *      answer and disagree by more than 5%, automatic use is blocked until
+ *      an administrator checks and pins a rate manually
  *   4. every rate is sanity-checked before it is stored or used
  *
  * fx_rate() returns null when no trustworthy rate is available; callers must
@@ -35,16 +38,28 @@ function fx_base()
 function fx_rate_plausible($from, $to, $rate)
 {
     $rate = (float) $rate;
-    if ($rate <= 0) {
+    if ($rate <= 0 || !is_finite($rate)) {
         return false;
     }
-    if ($from === 'USD' && $to === 'KES') {
-        return $rate >= 60 && $rate <= 400;
+    if ($to === 'KES') {
+        $bounds = array(
+            'USD' => array(60, 400),
+            'EUR' => array(70, 450),
+            'GBP' => array(80, 500),
+            'CAD' => array(45, 350),
+            'AUD' => array(40, 350),
+        );
+        if (isset($bounds[$from])) {
+            return $rate >= $bounds[$from][0] && $rate <= $bounds[$from][1];
+        }
     }
     return $rate < 1000000;
 }
 
-/** Fetch a live rate from the public feeds. Returns array(rate, source) or null. */
+/**
+ * Fetch live rates from independent public feeds and cross-check them.
+ * Returns array(rate, source, cross_rate, cross_source, verified) or null.
+ */
 function fx_fetch_live($from, $to, &$error = null)
 {
     $error = '';
@@ -74,11 +89,13 @@ function fx_fetch_live($from, $to, &$error = null)
         ),
     );
 
+    $ok       = array();
     $problems = array();
+
     foreach ($feeds as $feed) {
         $code = 0;
         $err  = '';
-        $body = http_get($feed['url'], array('Accept: application/json'), 12, $code, $err);
+        $body = http_get($feed['url'], array('Accept: application/json'), 10, $code, $err);
         if ($body === false || $code !== 200) {
             $problems[] = $feed['name'] . ': ' . ($err !== '' ? $err : 'HTTP ' . $code);
             continue;
@@ -93,45 +110,91 @@ function fx_fetch_live($from, $to, &$error = null)
             $problems[] = $feed['name'] . ': implausible rate ' . $rate;
             continue;
         }
-        return array($rate, $feed['name']);
+        $ok[] = array('rate' => $rate, 'source' => $feed['name']);
     }
 
-    $error = implode('; ', $problems);
-    return null;
+    if (!$ok) {
+        $error = implode('; ', $problems);
+        return null;
+    }
+
+    $primary = $ok[0];
+
+    if (count($ok) >= 2) {
+        $secondary = $ok[1];
+        $diffRatio = abs($primary['rate'] - $secondary['rate']) / max($primary['rate'], $secondary['rate']);
+        if ($diffRatio > 0.05) {
+            $error = sprintf(
+                'Live feeds disagree by %.1f%% (%s reports %.2f, %s reports %.2f). Pin a manual rate until checked.',
+                $diffRatio * 100,
+                $primary['source'], $primary['rate'],
+                $secondary['source'], $secondary['rate']
+            );
+            return null;
+        }
+        return array(
+            'rate'         => $primary['rate'],
+            'source'       => $primary['source'],
+            'cross_rate'   => $secondary['rate'],
+            'cross_source' => $secondary['source'],
+            'verified'     => true,
+        );
+    }
+
+    return array(
+        'rate'         => $primary['rate'],
+        'source'       => $primary['source'],
+        'cross_rate'   => null,
+        'cross_source' => '',
+        'verified'     => false,
+    );
 }
 
 /**
  * Full description of the rate in force.
  *
- * @param  bool $forceRefresh  ignore the cache and ask the feeds now
- * @return array rate (float|null), source, mode (same|manual|live|stale|none),
- *               fetched_at (UTC string|null), age_hours, error
+ * @param  string $to
+ * @param  bool   $forceRefresh  ignore the cache and ask the feeds now
+ * @return array  from, to, rate (float|null), source, mode (same|manual|live|stale|none),
+ *                fetched_at (UTC string|null), age_hours, verified (bool),
+ *                cross_rate (float|null), cross_source, error
  */
 function fx_rate_info($to = 'KES', $forceRefresh = false)
 {
     $from = fx_base();
     $to   = strtoupper($to);
-    $info = array('from' => $from, 'to' => $to, 'rate' => null, 'source' => '',
-                  'mode' => 'none', 'fetched_at' => null, 'age_hours' => null, 'error' => '');
+    $pair = $from . '_' . $to;
+    $info = array(
+        'from' => $from, 'to' => $to, 'rate' => null, 'source' => '',
+        'mode' => 'none', 'fetched_at' => null, 'age_hours' => null,
+        'verified' => false, 'cross_rate' => null, 'cross_source' => '', 'error' => '',
+    );
 
     if ($from === $to) {
-        return array_merge($info, array('rate' => 1.0, 'source' => 'same currency', 'mode' => 'same'));
+        return array_merge($info, array(
+            'rate' => 1.0, 'source' => 'same currency', 'mode' => 'same', 'verified' => true,
+        ));
     }
 
-    $manual = (float) setting('fx_manual_rate', '0');
-    if ($manual > 0 && fx_rate_plausible($from, $to, $manual)) {
+    $manual     = (float) setting('fx_manual_rate', '0');
+    $manualPair = setting('fx_manual_pair', '');
+    $pairMatch  = ($manualPair === $pair) || ($manualPair === '' && $pair === 'USD_KES');
+    if ($manual > 0 && $pairMatch && fx_rate_plausible($from, $to, $manual)) {
         return array_merge($info, array(
             'rate'       => $manual,
             'source'     => 'Set manually by an administrator',
             'mode'       => 'manual',
             'fetched_at' => setting('fx_manual_rate_at', null),
+            'verified'   => true,
         ));
     }
 
-    $key       = 'fx_' . strtolower($from) . '_' . strtolower($to);
+    $key       = 'fx_' . strtolower($pair);
     $cached    = (float) setting($key, '0');
     $cachedAt  = setting($key . '_at', '');
     $cachedSrc = setting($key . '_src', '');
+    $crossRate = (float) setting($key . '_cross_rate', '0');
+    $crossSrc  = setting($key . '_cross_src', '');
     $age       = $cachedAt !== '' ? (time() - strtotime($cachedAt . ' UTC')) / 3600 : null;
 
     $fresh = $cached > 0 && $age !== null && $age < FX_TTL_HOURS;
@@ -140,24 +203,39 @@ function fx_rate_info($to = 'KES', $forceRefresh = false)
         $live = fx_fetch_live($from, $to, $err);
         if ($live) {
             $now = gmdate('Y-m-d H:i:s');
-            setting_set($key, sprintf('%.6F', $live[0]));
+            setting_set($key, sprintf('%.6F', $live['rate']));
             setting_set($key . '_at', $now);
-            setting_set($key . '_src', $live[1]);
+            setting_set($key . '_src', $live['source']);
+            setting_set($key . '_cross_rate', $live['cross_rate'] !== null ? sprintf('%.6F', $live['cross_rate']) : '0');
+            setting_set($key . '_cross_src', $live['cross_source']);
             return array_merge($info, array(
-                'rate' => $live[0], 'source' => $live[1], 'mode' => 'live',
-                'fetched_at' => $now, 'age_hours' => 0.0,
+                'rate'         => $live['rate'],
+                'source'       => $live['source'],
+                'mode'         => 'live',
+                'fetched_at'   => $now,
+                'age_hours'    => 0.0,
+                'verified'     => $live['verified'],
+                'cross_rate'   => $live['cross_rate'],
+                'cross_source' => $live['cross_source'],
             ));
         }
         $info['error'] = $err;
+        // If feeds actively disagreed right now, never silently fall back to an unverified cache.
+        if (strpos($err, 'Live feeds disagree') !== false) {
+            return $info;
+        }
     }
 
     if ($cached > 0 && $age !== null && $age < FX_MAX_AGE_HOURS && fx_rate_plausible($from, $to, $cached)) {
         return array_merge($info, array(
-            'rate'       => $cached,
-            'source'     => $cachedSrc !== '' ? $cachedSrc : 'cached feed',
-            'mode'       => $age < FX_TTL_HOURS ? 'live' : 'stale',
-            'fetched_at' => $cachedAt,
-            'age_hours'  => $age,
+            'rate'         => $cached,
+            'source'       => $cachedSrc !== '' ? $cachedSrc : 'cached feed',
+            'mode'         => $age < FX_TTL_HOURS ? 'live' : 'stale',
+            'fetched_at'   => $cachedAt,
+            'age_hours'    => $age,
+            'verified'     => $crossRate > 0 && $crossSrc !== '',
+            'cross_rate'   => $crossRate > 0 ? $crossRate : null,
+            'cross_source' => $crossSrc,
         ));
     }
 
@@ -182,4 +260,3 @@ function cents_to_kes($cents, $rate)
 {
     return (int) round(((int) $cents / 100) * (float) $rate);
 }
-

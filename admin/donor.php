@@ -93,6 +93,21 @@ if (is_post()) {
                     array('instructions' => input('instructions')));
                 flash('success', 'Session moved to ' . e(fmt_date_long($date)) . ' and the donor emailed.');
                 break;
+
+            case 'fee_reminder':
+                $res = fee_reminders_send(array($id), input('by_sms') !== '', input('by_email') !== '', 0);
+                if ($res['targets'] === 0) {
+                    flash('info', 'This donor has already completed or moved past the registration payment.');
+                } else {
+                    $ch = array();
+                    if ($res['sms_sent'])  { $ch[] = 'SMS'; }
+                    if ($res['mail_sent']) { $ch[] = 'email'; }
+                    flash($ch ? 'success' : 'warning',
+                        ($ch ? 'Registration payment reminder sent via ' . implode(' &amp; ', $ch)
+                             : 'Could not reach the donor on the selected channels')
+                        . ' (1 ' . e(fx_base()) . ' = KES ' . number_format($res['rate'], 2) . ').');
+                }
+                break;
         }
     } catch (Exception $ex) {
         flash('error', e($ex->getMessage()));
@@ -517,6 +532,41 @@ $completed  = (int) scalar('SELECT COUNT(*) FROM appointments WHERE user_id = ? 
         </form>
       </div>
     </div>
+
+    <?php $unpaidRows = fee_reminder_targets(array($id)); ?>
+    <?php if ($unpaidRows):
+      $uFx  = fx_rate_info('KES');
+      $uCtx = $uFx['rate'] !== null ? fee_reminder_context($unpaidRows[0], $uFx['rate']) : null; ?>
+      <div class="panel" style="margin-top:1.4rem">
+        <div class="panel__head"><h2>Registration payment reminder</h2></div>
+        <div class="panel__body">
+          <?php if ($uCtx): ?>
+            <p style="font-size:.88rem;margin-bottom:.8rem">
+              This donor has not completed their registration payment. Send a reminder with
+              their login link showing a benefit of
+              <strong><?= $uCtx['approx'] ? 'up to ' : '' ?>KES <?= number_format($uCtx['benefit_kes']) ?></strong>
+              per collection (1 <?= e($uFx['from']) ?> = KES <?= number_format($uFx['rate'], 2) ?>).
+            </p>
+            <form method="post" data-guard>
+              <?= csrf_field() ?>
+              <input type="hidden" name="action" value="fee_reminder">
+              <div style="display:flex;gap:1.2rem;margin-bottom:.9rem">
+                <label class="check" style="margin:0"><input type="checkbox" name="by_sms" value="1" checked><span>SMS</span></label>
+                <label class="check" style="margin:0"><input type="checkbox" name="by_email" value="1" checked><span>Email</span></label>
+              </div>
+              <button class="btn btn--outline btn--block" type="submit" data-busy="Sending...">
+                Send registration reminder
+              </button>
+            </form>
+          <?php else: ?>
+            <div class="callout callout--warn">
+              No verified KES exchange rate is available.
+              <a href="<?= e(url('admin/fee-reminders.php')) ?>">Check or pin the rate</a> before sending.
+            </div>
+          <?php endif; ?>
+        </div>
+      </div>
+    <?php endif; ?>
 
   </div>
 </div>

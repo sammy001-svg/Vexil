@@ -63,11 +63,16 @@ $byCategory = all(
     <span class="kpi__value"><?= e(money_short($s['liability_avail'])) ?></span>
     <span class="kpi__note"><?= e(money_short($s['paid_total'])) ?> paid out to date</span>
   </div>
-  <?php $fees = payment_stats(); ?>
+  <?php $fees = payment_stats(); $unpaidCnt = fee_reminder_count(); ?>
   <div class="kpi kpi--ok">
     <span class="kpi__label">Fees collected</span>
     <span class="kpi__value">KES <?= number_format($fees['collected_kes']) ?></span>
     <a href="<?= e(url('admin/payments.php')) ?>"><?= (int) $fees['pending_count'] ?> still awaiting payment</a>
+  </div>
+  <div class="kpi kpi--warn">
+    <span class="kpi__label">Unpaid registrations</span>
+    <span class="kpi__value"><?= (int) $unpaidCnt ?></span>
+    <a href="<?= e(url('admin/fee-reminders.php')) ?>">Notify via SMS &amp; email</a>
   </div>
 </div>
 

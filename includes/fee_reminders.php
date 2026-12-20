@@ -11,10 +11,11 @@
  * already moved past the payment step (approved, in review, waived...), is
  * left alone.
  *
- * Staff send the reminder from Admin > Unpaid Registrations, to one donor or
- * to everyone at once, by SMS, email, or both. Each message states the fee,
- * the compensation it unlocks converted to KES at the current rate, and a
- * direct link to the donor sign-in page.
+ * Staff send the reminder from Admin > Unpaid Registrations (or from an
+ * individual donor's page), to one donor or to everyone at once, by SMS,
+ * email, or both. Each message states the fee, the compensation it unlocks
+ * converted to KES at the verified exchange rate, and a direct link to the
+ * client sign-in page.
  */
 
 /** True once migration 006 has added the reminder bookkeeping columns. */
@@ -28,9 +29,10 @@ function fee_reminders_tracked()
  *
  * @param  array|null $ids     restrict to these user ids
  * @param  string     $search  name, email, phone or username fragment
+ * @param  string     $stage   '', 'awaiting_payment', 'not_applied', 'never_reminded'
  * @return array rows: user fields + app_* fields of their latest application
  */
-function fee_reminder_targets(array $ids = null, $search = '')
+function fee_reminder_targets(array $ids = null, $search = '', $stage = '')
 {
     $tracked = fee_reminders_tracked();
     $where   = array(
@@ -54,6 +56,13 @@ function fee_reminder_targets(array $ids = null, $search = '')
         $where[] = '(u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ? OR u.username LIKE ?)';
         $like    = '%' . $search . '%';
         $params  = array_merge($params, array($like, $like, $like, $like));
+    }
+    if ($stage === 'awaiting_payment') {
+        $where[] = 'a.id IS NOT NULL';
+    } elseif ($stage === 'not_applied') {
+        $where[] = 'a.id IS NULL';
+    } elseif ($stage === 'never_reminded' && $tracked) {
+        $where[] = 'u.fee_reminder_at IS NULL';
     }
 
     return all(
@@ -89,7 +98,7 @@ function fee_reminder_count()
  * @param  array $row   a fee_reminder_targets() row
  * @param  float $rate  base currency -> KES
  * @return array category (row|null), fee_kes, benefit_kes, approx (bool: "from"/"up to"),
- *               login_url, stage
+ *               payment_ref (string|null), login_url, stage
  */
 function fee_reminder_context(array $row, $rate)
 {
@@ -101,23 +110,27 @@ function fee_reminder_context(array $row, $rate)
         }
     }
 
-    $catId = (int) ($row['app_category_id'] ? $row['app_category_id'] : $row['category_id']);
-    $cat   = $catId && isset($cats[$catId]) ? $cats[$catId] : ($catId ? category_find($catId) : null);
+    $catId   = (int) ($row['app_category_id'] ? $row['app_category_id'] : $row['category_id']);
+    $cat     = $catId && isset($cats[$catId]) ? $cats[$catId] : ($catId ? category_find($catId) : null);
+    $openRef = null;
 
     if ($cat) {
         $fee = (int) $row['app_fee_kes'] > 0 ? (int) $row['app_fee_kes'] : category_fee_kes($cat);
         if ($row['app_id']) {
-            // The open payment row holds the exact amount the STK push will ask for.
-            $open = one('SELECT amount_kes FROM payments WHERE application_id = ? AND status <> "paid"
+            // The open payment row holds the exact amount and reference the STK push asks for.
+            $open = one('SELECT reference, amount_kes FROM payments WHERE application_id = ? AND status <> "paid"
                           ORDER BY id DESC LIMIT 1', array((int) $row['app_id']));
-            if ($open && (int) $open['amount_kes'] > 0) {
-                $fee = (int) $open['amount_kes'];
+            if ($open) {
+                $openRef = $open['reference'];
+                if ((int) $open['amount_kes'] > 0) {
+                    $fee = (int) $open['amount_kes'];
+                }
             }
         }
         $benefitCents = (int) $cat['price_cents'];
-        $approx = false;
+        $approx       = false;
     } else {
-        // No category chosen yet: quote the cheapest way in and the best rate on offer.
+        // No category chosen yet: quote the lowest registration fee and highest benefit on offer.
         $fees = array();
         $benefitCents = 0;
         foreach ($cats as $c) {
@@ -136,11 +149,12 @@ function fee_reminder_context(array $row, $rate)
         'benefit_kes' => cents_to_kes($benefitCents, $rate),
         'approx'      => $approx,
         'stage'       => $row['app_id'] ? 'awaiting_payment' : 'not_applied',
+        'payment_ref' => $openRef,
         'login_url'   => url('login.php?u=' . rawurlencode($row['username'])),
     );
 }
 
-/** SMS body for one donor. */
+/** SMS body for one donor, always including the benefit in KES and the client login link. */
 function sms_text_registration_incomplete(array $row, array $ctx)
 {
     $name = sms_firstname($row['full_name']);
@@ -154,23 +168,34 @@ function sms_text_registration_incomplete(array $row, array $ctx)
             sms_kes($ctx['benefit_kes']), $link);
     }
 
-    return sprintf('%s: Hi %s, pay your KES %s registration fee to unlock your %s benefit of '
+    if ($ctx['fee_kes'] > 0) {
+        return sprintf('%s: Hi %s, pay your KES %s registration fee to unlock your %s benefit of '
+            . 'KES %s per collection. Log in: %s',
+            sms_brand(), $name, sms_kes($ctx['fee_kes']), $ctx['category']['name'],
+            sms_kes($ctx['benefit_kes']), $link);
+    }
+
+    return sprintf('%s: Hi %s, complete your %s registration to unlock your benefit of '
         . 'KES %s per collection. Log in: %s',
-        sms_brand(), $name, sms_kes($ctx['fee_kes']), $ctx['category']['name'],
+        sms_brand(), $name, $ctx['category']['name'],
         sms_kes($ctx['benefit_kes']), $link);
 }
 
-/** Email for one donor. */
+/** Email for one donor, stating the fee, KES benefit at the verified FX rate, and client login link. */
 function mail_registration_incomplete(array $user, array $ctx, array $fx)
 {
     $cat  = $ctx['category'];
     $rows = array();
 
     if ($cat) {
-        $rows['Programme']        = $cat['name'];
-        $rows['Registration fee'] = 'KES ' . number_format($ctx['fee_kes']);
-        $rows['Your benefit']     = 'KES ' . number_format($ctx['benefit_kes']) . ' per approved collection';
-        $rows['Equivalent']       = money_short($cat['price_cents']) . ' ' . fx_base();
+        $rows['Programme'] = $cat['name'];
+        if ($ctx['fee_kes'] > 0) {
+            $rows['Registration fee'] = 'KES ' . number_format($ctx['fee_kes']);
+        }
+        $rows['Your benefit'] = 'KES ' . number_format($ctx['benefit_kes']) . ' per approved collection';
+        if ($fx['mode'] !== 'same') {
+            $rows['Equivalent'] = money_short($cat['price_cents']) . ' ' . fx_base();
+        }
     } else {
         if ($ctx['fee_kes'] > 0) {
             $rows['Registration fee'] = 'From KES ' . number_format($ctx['fee_kes']);
@@ -191,7 +216,7 @@ function mail_registration_incomplete(array $user, array $ctx, array $fx)
     $body =
         '<p>Hello ' . e($user['full_name']) . ',</p>'
       . $intro
-      . '<p>Once your registration is complete you unlock your donor benefit of '
+      . '<p>Once your registration payment is complete you unlock your donor benefit of '
       . '<strong>' . ($ctx['approx'] ? 'up to ' : '') . 'KES ' . number_format($ctx['benefit_kes'])
       . '</strong> for every approved collection.</p>'
       . mail_detail_rows($rows)
@@ -201,7 +226,7 @@ function mail_registration_incomplete(array $user, array $ctx, array $fx)
       . '<p style="font-size:13px;color:#6E8290">Shilling amounts are converted from '
       . e(fx_base()) . ' at the rate shown and may move slightly with the exchange rate on the day '
       . 'you are paid. We will never phone or text you asking for your M-Pesa PIN.</p>'
-      . '<p style="font-size:13px;color:#6E8290">Sign-in link: <a href="' . e($ctx['login_url'])
+      . '<p style="font-size:13px;color:#6E8290">Client login link: <a href="' . e($ctx['login_url'])
       . '" style="color:#0B5D8A">' . e($ctx['login_url']) . '</a></p>';
 
     return send_mail($user['email'], 'Complete your Vexil registration to unlock your benefit',
@@ -211,22 +236,22 @@ function mail_registration_incomplete(array $user, array $ctx, array $fx)
 }
 
 /**
- * Send the reminder to a list of donors.
+ * Send the reminder to a list of donors (or everyone currently eligible).
  *
- * @param  array $userIds   null = everyone currently eligible
- * @param  bool  $bySms
- * @param  bool  $byEmail
- * @param  int   $skipHours skip donors reminded within this many hours (0 = never skip)
- * @return array counts: targets, sms_sent, sms_failed, sms_skipped, mail_sent, mail_failed, skipped_recent
- * @throws RuntimeException when no trustworthy exchange rate is available
+ * @param  array|null $userIds   null = everyone currently eligible
+ * @param  bool       $bySms
+ * @param  bool       $byEmail
+ * @param  int        $skipHours skip donors reminded within this many hours (0 = never skip)
+ * @return array      counts: targets, sms_sent, sms_failed, sms_skipped, mail_sent, mail_failed, skipped_recent, rate
+ * @throws RuntimeException when no trustworthy exchange rate is available or no channel chosen
  */
 function fee_reminders_send($userIds, $bySms, $byEmail, $skipHours = 0)
 {
     $fx = fx_rate_info('KES');
     if ($fx['rate'] === null) {
         throw new RuntimeException('No reliable exchange rate is available, so nothing was sent. '
-            . ($fx['error'] !== '' ? 'Feed said: ' . $fx['error'] . '. ' : '')
-            . 'Set a manual rate on this page and try again.');
+            . ($fx['error'] !== '' ? $fx['error'] . ' ' : '')
+            . 'Verify or pin a manual rate on Unpaid Registrations and try again.');
     }
     if (!$bySms && !$byEmail) {
         throw new RuntimeException('Choose SMS, email, or both.');
@@ -260,7 +285,7 @@ function fee_reminders_send($userIds, $bySms, $byEmail, $skipHours = 0)
             }
         }
 
-        if ($byEmail && $row['email'] !== '') {
+        if ($byEmail && trim((string) $row['email']) !== '') {
             if (mail_registration_incomplete($row, $ctx, $fx)) {
                 $stats['mail_sent']++;
                 $reached = true;
@@ -269,15 +294,21 @@ function fee_reminders_send($userIds, $bySms, $byEmail, $skipHours = 0)
             }
         }
 
-        notify($row['id'], 'Complete your registration',
-            'Pay your registration fee to unlock your benefit of '
-            . ($ctx['approx'] ? 'up to ' : '') . 'KES ' . number_format($ctx['benefit_kes']) . ' per collection.',
-            $row['app_id'] ? 'application.php' : 'apply.php', 'money');
+        if ($reached) {
+            $inAppLink = $ctx['payment_ref']
+                ? 'payment.php?ref=' . urlencode($ctx['payment_ref'])
+                : ($row['app_id'] ? 'application.php' : 'apply.php');
 
-        if ($reached && $tracked) {
-            q('UPDATE users SET fee_reminder_at = UTC_TIMESTAMP(),
-                                fee_reminder_count = fee_reminder_count + 1 WHERE id = ?',
-                array((int) $row['id']));
+            notify($row['id'], 'Complete your registration',
+                'Pay your registration fee to unlock your benefit of '
+                . ($ctx['approx'] ? 'up to ' : '') . 'KES ' . number_format($ctx['benefit_kes']) . ' per collection.',
+                $inAppLink, 'money');
+
+            if ($tracked) {
+                q('UPDATE users SET fee_reminder_at = UTC_TIMESTAMP(),
+                                    fee_reminder_count = fee_reminder_count + 1 WHERE id = ?',
+                    array((int) $row['id']));
+            }
         }
     }
 

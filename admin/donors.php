@@ -48,24 +48,32 @@ $rows = all(
     $params);
 
 $categories = categories_all();
+$unpaidCnt  = fee_reminder_count();
 ?>
 
-<div class="tabs">
-  <?php
-  $tabs = array(
-      ''         => 'All donors',
-      'none'     => 'Not applied',
-      'pending'  => 'Pending',
-      'approved' => 'Enrolled',
-      'rejected' => 'Declined',
-  );
-  foreach ($tabs as $k => $label):
-      $n = (int) scalar('SELECT COUNT(*) FROM users WHERE role = "user"'
-            . ($k !== '' ? ' AND donor_status = ?' : ''), $k !== '' ? array($k) : array(), 0); ?>
-    <a href="<?= e(url('admin/donors.php' . ($k !== '' ? '?status=' . $k : ''))) ?>"<?= $status === $k ? ' class="is-active"' : '' ?>>
-      <?= e($label) ?> (<?= $n ?>)
+<div class="toolbar">
+  <div class="tabs" style="margin-bottom:0;flex:1">
+    <?php
+    $tabs = array(
+        ''         => 'All donors',
+        'none'     => 'Not applied',
+        'pending'  => 'Pending',
+        'approved' => 'Enrolled',
+        'rejected' => 'Declined',
+    );
+    foreach ($tabs as $k => $label):
+        $n = (int) scalar('SELECT COUNT(*) FROM users WHERE role = "user"'
+              . ($k !== '' ? ' AND donor_status = ?' : ''), $k !== '' ? array($k) : array(), 0); ?>
+      <a href="<?= e(url('admin/donors.php' . ($k !== '' ? '?status=' . $k : ''))) ?>"<?= $status === $k ? ' class="is-active"' : '' ?>>
+        <?= e($label) ?> (<?= $n ?>)
+      </a>
+    <?php endforeach; ?>
+  </div>
+  <?php if ($unpaidCnt > 0): ?>
+    <a class="btn btn--sm btn--outline" href="<?= e(url('admin/fee-reminders.php')) ?>">
+      Notify unpaid (<?= (int) $unpaidCnt ?>)
     </a>
-  <?php endforeach; ?>
+  <?php endif; ?>
 </div>
 
 <div class="panel">
