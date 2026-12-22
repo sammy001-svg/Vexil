@@ -30,6 +30,7 @@ $navGroups = array(
     'Donor management' => array(
         array('applications.php', 'Applications',  $pendingApps),
         array('donors.php',       'Donors',        0),
+        array('marketers.php',    'Marketers',     0),
         array('sessions.php',     'Collection Sessions', $todaySessions),
     ),
     'Money' => array(

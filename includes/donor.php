@@ -605,7 +605,10 @@ function payout_request($userId, $amountCents, $method, $destination, array $pay
     if ($amountCents > $bal['available']) {
         throw new RuntimeException('That amount is more than your available balance of ' . money($bal['available']) . '.');
     }
-    $min = (int) setting('min_payout_cents', 5000);
+    $reqRole = scalar('SELECT role FROM users WHERE id = ?', array((int) $userId), 'user');
+    $min     = ($reqRole === 'marketer' && function_exists('marketer_min_payout_cents'))
+             ? marketer_min_payout_cents()
+             : (int) setting('min_payout_cents', 5000);
     if ($amountCents < $min) {
         throw new RuntimeException('The minimum withdrawal is ' . money($min) . '.');
     }

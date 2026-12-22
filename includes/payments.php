@@ -315,6 +315,11 @@ function payment_mark_paid($paymentId, $receipt = null, $rawCallback = null, $ma
         }
     }
 
+    // Credit referring marketer (30% of registration fee) when settled with real payment.
+    if (function_exists('marketer_credit_registration')) {
+        marketer_credit_registration($paymentId);
+    }
+
     audit('payment.paid', 'payment', $paymentId, array(
         'amount_kes' => $payment['amount_kes'],
         'receipt'    => $receipt,

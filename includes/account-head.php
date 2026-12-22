@@ -21,7 +21,7 @@ $pActions = isset($phead['actions']) ? $phead['actions'] : '';
 <div class="phead">
   <?php if ($pCrumb !== ''): ?>
     <nav class="phead__crumbs" aria-label="Breadcrumb">
-      <a href="<?= e(url('account/')) ?>">My account</a><span>/</span><?= e($pCrumb) ?>
+      <a href="<?= e(url(portal_home_url())) ?>"><?= is_marketer() ? 'Marketer portal' : 'My account' ?></a><span>/</span><?= e($pCrumb) ?>
     </nav>
   <?php endif; ?>
 

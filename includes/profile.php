@@ -536,14 +536,14 @@ function referral_link(array $user)
     return url('register.php?ref=' . urlencode(referral_code($user)));
 }
 
-/** Find a donor by referral code. */
+/** Find a donor or marketer by referral / promo code. */
 function referral_find($code)
 {
-    $code = strtoupper(trim((string) $code));
-    if ($code === '' || !preg_match('/^[A-Z0-9]{4,16}$/', $code)) {
+    $code = strtoupper(preg_replace('/\s+/', '', (string) $code));
+    if ($code === '' || !preg_match('/^[A-Z0-9_-]{3,20}$/', $code)) {
         return null;
     }
-    return one('SELECT * FROM users WHERE referral_code = ? AND role = "user" AND status = "active" LIMIT 1',
+    return one('SELECT * FROM users WHERE UPPER(referral_code) = ? AND role IN ("user","marketer") AND status = "active" LIMIT 1',
         array($code));
 }
 
@@ -556,12 +556,15 @@ function referral_find($code)
  */
 function referral_attach($userId, $code)
 {
-    if (!referrals_open()) {
-        return false;
-    }
-
     $referrer = referral_find($code);
     if (!$referrer || (int) $referrer['id'] === (int) $userId) {
+        return false;
+    }
+    if ($referrer['role'] === 'user' && !referrals_open()) {
+        return false;
+    }
+    if ($referrer['role'] === 'marketer' && function_exists('marketer_commission_percent')
+        && marketer_commission_percent() <= 0) {
         return false;
     }
 
@@ -571,7 +574,18 @@ function referral_attach($userId, $code)
     }
 
     update_row('users', array('referred_by' => (int) $referrer['id']), 'id = ?', array((int) $userId));
-    audit('referral.attached', 'user', $userId, array('referrer' => (int) $referrer['id']));
+    audit('referral.attached', 'user', $userId, array(
+        'referrer'      => (int) $referrer['id'],
+        'referrer_role' => $referrer['role'],
+    ));
+
+    if ($referrer['role'] === 'marketer' && function_exists('marketer_notify_signup')) {
+        $donor = one('SELECT * FROM users WHERE id = ?', array((int) $userId));
+        if ($donor) {
+            marketer_notify_signup($referrer, $donor);
+        }
+    }
+
     return true;
 }
 
@@ -594,7 +608,7 @@ function referral_qualify($userId)
         'id = ?', array((int) $userId));
 
     $referrer = one('SELECT * FROM users WHERE id = ?', array((int) $user['referred_by']));
-    if ($referrer) {
+    if ($referrer && $referrer['role'] === 'user') {
         notify($referrer['id'], 'Your referral is confirmed',
             explode(' ', $user['full_name'])[0] . ' has completed their application and paid '
             . 'their registration fee. You now earn ' . referral_percent()
@@ -640,7 +654,7 @@ function referral_pay_bonus($transactionId)
         return null;
     }
 
-    $referrer = one('SELECT * FROM users WHERE id = ? AND status = "active"',
+    $referrer = one('SELECT * FROM users WHERE id = ? AND role = "user" AND status = "active"',
         array((int) $earner['referred_by']));
     if (!$referrer) {
         return null;

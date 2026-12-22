@@ -38,6 +38,28 @@ function is_super_admin()
     return $u && $u['role'] === 'admin';
 }
 
+function is_marketer()
+{
+    $u = current_user();
+    return $u && $u['role'] === 'marketer';
+}
+
+/** Default portal home path for a user role. */
+function portal_home_url($user = null)
+{
+    $u = is_array($user) ? $user : current_user();
+    if (!$u) {
+        return 'login.php';
+    }
+    if (in_array($u['role'], array('admin', 'staff'), true)) {
+        return 'admin/index.php';
+    }
+    if ($u['role'] === 'marketer') {
+        return 'marketer/';
+    }
+    return 'account/';
+}
+
 /** Start a session for a user id. */
 function auth_login_user($userId, $remember = false)
 {
@@ -115,6 +137,23 @@ function require_login()
         redirect('login.php');
     }
     enforce_password_change();
+    if (is_marketer()) {
+        redirect('marketer/');
+    }
+}
+
+/** Require a signed-in marketer / promoter. */
+function require_marketer()
+{
+    if (!is_logged_in()) {
+        $_SESSION['intended'] = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : null;
+        flash('warning', 'Please sign in with your marketer account.');
+        redirect('login.php');
+    }
+    enforce_password_change();
+    if (!is_marketer()) {
+        redirect(portal_home_url());
+    }
 }
 
 /** Require an admin or staff member. */

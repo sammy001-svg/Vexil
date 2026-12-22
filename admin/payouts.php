@@ -41,7 +41,7 @@ $total = (int) scalar('SELECT COUNT(*) FROM payouts p WHERE ' . $whereSql, $para
 $pg    = paginate($total, 25, $page);
 
 $rows = all(
-    'SELECT p.*, u.full_name, u.username, u.email, u.phone, c.name AS category_name
+    'SELECT p.*, u.full_name, u.username, u.email, u.phone, u.role, c.name AS category_name
        FROM payouts p
        JOIN users u ON u.id = p.user_id
        LEFT JOIN categories c ON c.id = u.category_id
@@ -108,9 +108,9 @@ $owed = (int) scalar('SELECT COALESCE(SUM(amount_cents),0) FROM payouts WHERE st
                   <span class="avatar-sm"><?= e(strtoupper(substr($r['full_name'], 0, 1))) ?></span>
                   <div>
                     <div class="person__name">
-                      <a href="<?= e(url('admin/donor.php?id=' . (int) $r['user_id'])) ?>"><?= e($r['full_name']) ?></a>
+                      <a href="<?= e(url($r['role'] === 'marketer' ? 'admin/marketers.php?view=' . (int) $r['user_id'] : 'admin/donor.php?id=' . (int) $r['user_id'])) ?>"><?= e($r['full_name']) ?></a>
                     </div>
-                    <div class="person__meta"><?= e($r['category_name'] ?: 'No programme') ?></div>
+                    <div class="person__meta"><?= e($r['role'] === 'marketer' ? 'Marketer' : ($r['category_name'] ?: 'No programme')) ?></div>
                   </div>
                 </div>
               </td>
@@ -141,6 +141,9 @@ $owed = (int) scalar('SELECT COALESCE(SUM(amount_cents),0) FROM payouts WHERE st
                     <dl>
                       <?php if ($payee['method'] === 'paypal'): ?>
                         <dt>PayPal</dt><dd class="mono-sm"><?= e($payee['email']) ?></dd>
+                      <?php elseif ($payee['method'] === 'mpesa'): ?>
+                        <dt>M-Pesa name</dt><dd><?= e($payee['name']) ?></dd>
+                        <dt>Phone</dt><dd class="mono-sm"><?= e(msisdn_display($payee['phone'])) ?></dd>
                       <?php else: ?>
                         <dt>Name</dt><dd><?= e($payee['account_name']) ?></dd>
                         <dt>Bank</dt><dd><?= e($payee['bank_name']) ?><?= $payee['branch'] !== '' ? ', ' . e($payee['branch']) : '' ?></dd>

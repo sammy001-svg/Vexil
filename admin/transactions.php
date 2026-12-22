@@ -27,7 +27,7 @@ $total = (int) scalar('SELECT COUNT(*) FROM transactions t WHERE ' . $whereSql, 
 $p     = paginate($total, 40, $page);
 
 $rows = all(
-    'SELECT t.*, u.full_name, u.username
+    'SELECT t.*, u.full_name, u.username, u.role
        FROM transactions t JOIN users u ON u.id = t.user_id
       WHERE ' . $whereSql . '
       ORDER BY t.id DESC LIMIT ' . $p['per'] . ' OFFSET ' . $p['offset'],
@@ -104,8 +104,8 @@ $focusUser  = $userId ? one('SELECT full_name, username FROM users WHERE id = ?'
               <td><?= e(fmt_date($t['created_at'], 'j M Y')) ?>
                   <span class="table__sub"><?= e(fmt_date($t['created_at'], 'g:i A')) ?></span></td>
               <td>
-                <a href="<?= e(url('admin/donor.php?id=' . (int) $t['user_id'])) ?>"><?= e($t['full_name']) ?></a>
-                <span class="table__sub"><?= e($t['username']) ?></span>
+                <a href="<?= e(url($t['role'] === 'marketer' ? 'admin/marketers.php?view=' . (int) $t['user_id'] : 'admin/donor.php?id=' . (int) $t['user_id'])) ?>"><?= e($t['full_name']) ?></a>
+                <span class="table__sub"><?= e($t['username']) ?><?= $t['role'] === 'marketer' ? ' &middot; marketer' : '' ?></span>
               </td>
               <td><?= e($t['description']) ?>
                   <?php if ($t['reference']): ?><span class="table__sub"><?= e($t['reference']) ?></span><?php endif; ?></td>

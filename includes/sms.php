@@ -649,6 +649,24 @@ function sms_text_enquiry_reply($fullName, $replyText)
     return sprintf('%s: Hi %s, %s', $brand, sms_firstname($fullName), $clean);
 }
 
+function sms_text_marketer_welcome($name, $username, $promoCode, $pct)
+{
+    return sprintf('%s: Hi %s, your marketer account is ready. Username: %s, promo code: %s (%d%% on paid fees). Log in: %s',
+        sms_brand(), sms_firstname($name), $username, $promoCode, (int) $pct, sms_shortlink('login.php'));
+}
+
+function sms_text_marketer_signup($donorName, $promoCode, $pct)
+{
+    return sprintf('%s: New donor %s registered with your promo code %s. You earn %d%% of their fee once they pay.',
+        sms_brand(), sms_firstname($donorName), $promoCode, (int) $pct);
+}
+
+function sms_text_marketer_commission($commKes, $donorName, $availCents)
+{
+    return sprintf('%s: Income alert! You earned KES %s commission from %s registration fee. Available balance: %s. Withdraw: %s',
+        sms_brand(), sms_kes($commKes), sms_firstname($donorName) . "'s", money($availCents), sms_shortlink('marketer/wallet.php'));
+}
+
 /**
  * Shillings for an SMS body. Accepts an int, a numeric string, or an already
  * formatted "KES 5,000", because a caller passing the display form is an easy

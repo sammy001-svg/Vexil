@@ -569,9 +569,10 @@ function mail_payout_paid(array $user, array $payout, array $bal)
       . '<p>Depending on your bank or mobile provider, funds normally arrive within one to three '
       . 'business days. Keep this message as your receipt.</p>';
 
+    $walletUrl = url((isset($user['role']) && $user['role'] === 'marketer' ? 'marketer/' : 'account/') . 'wallet.php');
     return send_mail($user['email'], 'Vexil payout ' . $payout['reference'] . ' has been sent',
         mail_layout('Payout sent', $body,
-            array('text' => 'View your wallet', 'url' => url('account/wallet.php'))),
+            array('text' => 'View your wallet', 'url' => $walletUrl)),
         array('to_name' => $user['full_name'], 'template' => 'payout_paid'));
 }
 
@@ -732,9 +733,10 @@ function mail_payout_requested(array $user, array $payout, array $bal)
       . '<a href="mailto:' . e(setting('contact_email', cred('MAIL_REPLY_TO', ''))) . '" style="color:#0B5D8A">'
       . e(setting('contact_email', cred('MAIL_REPLY_TO', ''))) . '</a> and we will hold it.</p>';
 
+    $walletUrl = url((isset($user['role']) && $user['role'] === 'marketer' ? 'marketer/' : 'account/') . 'wallet.php');
     return send_mail($user['email'], 'Withdrawal request received (' . $payout['reference'] . ')',
         mail_layout('Withdrawal requested', $body,
-            array('text' => 'View your wallet', 'url' => url('account/wallet.php'))),
+            array('text' => 'View your wallet', 'url' => $walletUrl)),
         array('to_name' => $user['full_name'], 'template' => 'payout_requested'));
 }
 
@@ -755,9 +757,10 @@ function mail_payout_rejected(array $user, array $payout, $reason = '')
       . 'an M-Pesa number we could not verify. Check the details and try again, or contact your '
       . 'coordinator and we will sort it out with you.</p>';
 
+    $walletUrl = url((isset($user['role']) && $user['role'] === 'marketer' ? 'marketer/' : 'account/') . 'wallet.php');
     return send_mail($user['email'], 'About your withdrawal request ' . $payout['reference'],
         mail_layout('Withdrawal not processed', $body,
-            array('text' => 'Open your wallet', 'url' => url('account/wallet.php'))),
+            array('text' => 'Open your wallet', 'url' => $walletUrl)),
         array('to_name' => $user['full_name'], 'template' => 'payout_rejected'));
 }
 
@@ -853,6 +856,73 @@ function mail_enquiry_reply(array $enquiry, $subject, $replyText, $hasAccount = 
             'template' => 'enquiry_reply',
             'reply_to' => $replyTo !== '' ? $replyTo : cred('MAIL_REPLY_TO', ''),
         ));
+}
+
+/** 19. Welcome email sent when an administrator registers a marketer account. */
+function mail_marketer_welcome(array $marketer, $username, $promoCode, $refLink, $pct)
+{
+    $body =
+        '<p>Hello ' . e($marketer['full_name']) . ',</p>'
+      . '<p>Your Vexil marketer account has been created. Share your referral link or promo code with prospective donors &mdash; you earn <strong>' . (int) $pct . '%</strong> of the registration fee every time someone you refer completes payment.</p>'
+      . mail_detail_rows(array(
+            'Username'      => $username,
+            'Promo code'    => $promoCode,
+            'Commission'    => (int) $pct . '% of each registration fee paid',
+            'Referral link' => $refLink,
+        ))
+      . '<p>Sign in with your username (or email) and the initial password given to you by your administrator to track your registered donors, commissions and withdrawals.</p>';
+
+    return send_mail($marketer['email'], 'Your Vexil marketer account and promo code ' . $promoCode,
+        mail_layout('Welcome to Vexil Marketers', $body,
+            array('text' => 'Sign in to marketer portal', 'url' => url('login.php?u=' . rawurlencode($username)))),
+        array('to_name' => $marketer['full_name'], 'template' => 'marketer_welcome'));
+}
+
+/** 20. Immediate alert to marketer when a donor registers via their link or promo code. */
+function mail_marketer_signup(array $marketer, array $donor, $pct)
+{
+    $body =
+        '<p>Hello ' . e($marketer['full_name']) . ',</p>'
+      . '<p>A new donor just registered on Vexil using your promo code <strong>' . e(referral_code($marketer)) . '</strong>.</p>'
+      . mail_detail_rows(array(
+            'Donor'        => $donor['full_name'],
+            'Username'     => $donor['username'],
+            'Registered'   => fmt_date($donor['created_at'], 'j F Y, g:i A'),
+            'Fee status'   => 'Pending application & registration payment',
+            'Your rate'    => (int) $pct . '% once fee is paid',
+        ))
+      . '<p>We will email and SMS you as soon as their registration payment settles and your commission is credited.</p>';
+
+    return send_mail($marketer['email'], 'New donor registration under your code: ' . $donor['full_name'],
+        mail_layout('New donor registered', $body,
+            array('text' => 'View registered donors', 'url' => url('marketer/donors.php'))),
+        array('to_name' => $marketer['full_name'], 'template' => 'marketer_signup'));
+}
+
+/** 21. Commission income alert to marketer when a referred donor pays their registration fee. */
+function mail_marketer_commission(array $marketer, array $donor, array $payment, $commKes, $amountCents, $pct, array $bal)
+{
+    $cat    = !empty($payment['category_id']) ? category_find($payment['category_id']) : null;
+    $kesStr = 'KES ' . number_format((float) $commKes, $commKes == floor($commKes) ? 0 : 2);
+
+    $body =
+        '<p>Hello ' . e($marketer['full_name']) . ',</p>'
+      . '<p><strong>' . e($donor['full_name']) . '</strong> has paid their registration fee and your <strong>'
+      . (int) $pct . '% commission</strong> is now in your available balance.</p>'
+      . mail_detail_rows(array(
+            'Income earned'      => $kesStr . ' (' . money($amountCents) . ')',
+            'Fee paid by donor'  => 'KES ' . number_format((int) $payment['amount_kes']),
+            'Commission rate'    => (int) $pct . '%',
+            'Donor'              => $donor['full_name'],
+            'Programme'          => $cat ? $cat['name'] : 'Registration',
+            'Available balance'  => money($bal['available']) . ' (~KES ' . number_format(marketer_cents_to_kes($bal['available'])) . ')',
+        ))
+      . '<p>You can withdraw your earnings anytime from your Marketer Wallet once you reach the minimum withdrawal.</p>';
+
+    return send_mail($marketer['email'], 'Commission earned: ' . $kesStr . ' from ' . $donor['full_name'],
+        mail_layout('Commission earned', $body,
+            array('text' => 'Open your wallet', 'url' => url('marketer/wallet.php'))),
+        array('to_name' => $marketer['full_name'], 'template' => 'marketer_commission'));
 }
 
 /** Shared two-column detail table used by several templates. */

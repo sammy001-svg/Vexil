@@ -45,26 +45,27 @@ if ($portal) {
 <a class="skip-link" href="#main">Skip to main content</a>
 
 <?php if ($portal):
-    $ptUnread = notifications_unread_count($me['id']);
-    $ptFirst  = explode(' ', trim($me['full_name']))[0];
+    $ptUnread     = notifications_unread_count($me['id']);
+    $ptFirst      = explode(' ', trim($me['full_name']))[0];
+    $ptIsMarketer = ($me['role'] === 'marketer');
+    $ptBase       = $ptIsMarketer ? 'marketer/' : 'account/';
 ?>
 <!-- ======================================================= portal chrome ==
-     A signed-in donor gets an application bar, not the brochure site's
-     header: their account, their alerts, and a way out. The public site is
-     one link away for anyone who wants it. -->
+     A signed-in donor or marketer gets an application bar, not the brochure site's
+     header: their account, their alerts, and a way out. -->
 <header class="ptop">
   <div class="ptop__inner">
-    <a class="ptop__brand" href="<?= e(url('account/')) ?>" aria-label="<?= e($siteName) ?> donor portal home">
+    <a class="ptop__brand" href="<?= e(url($ptBase)) ?>" aria-label="<?= e($siteName) ?> portal home">
       <img src="<?= e(asset('img/logo.svg')) ?>" alt="" width="30" height="30">
       <span class="ptop__name"><?= e($siteName) ?></span>
-      <span class="ptop__tag">Donor portal</span>
+      <span class="ptop__tag"><?= $ptIsMarketer ? 'Marketer portal' : 'Donor portal' ?></span>
     </a>
 
     <div class="ptop__actions">
       <a class="ptop__site" href="<?= e(url('index.php')) ?>">Main website</a>
 
       <a class="ptop__icon<?= current_page() === 'notifications.php' ? ' is-active' : '' ?>"
-         href="<?= e(url('account/notifications.php')) ?>"
+         href="<?= e(url($ptBase . 'notifications.php')) ?>"
          aria-label="Notifications<?= $ptUnread ? ', ' . (int) $ptUnread . ' unread' : '' ?>">
         <?= icon('bell', 19) ?>
         <?php if ($ptUnread > 0): ?>
@@ -89,12 +90,19 @@ if ($portal) {
           <div class="ptop__drop-head">
             <strong><?= e($me['full_name']) ?></strong>
             <span><?= e($me['email']) ?></span>
-            <code><?= e(donor_ref($me)) ?></code>
+            <code><?= e($ptIsMarketer ? referral_code($me) : donor_ref($me)) ?></code>
           </div>
-          <a role="menuitem" href="<?= e(url('account/profile.php')) ?>"><?= icon('user', 16) ?> My details</a>
-          <a role="menuitem" href="<?= e(url('account/security.php')) ?>"><?= icon('lock', 16) ?> Security</a>
-          <a role="menuitem" href="<?= e(url('account/referrals.php')) ?>"><?= icon('users', 16) ?> Refer a friend</a>
-          <a role="menuitem" href="<?= e(url('contact.php')) ?>"><?= icon('info', 16) ?> Contact your coordinator</a>
+          <?php if ($ptIsMarketer): ?>
+            <a role="menuitem" href="<?= e(url('marketer/')) ?>"><?= icon('grid', 16) ?> Overview</a>
+            <a role="menuitem" href="<?= e(url('marketer/donors.php')) ?>"><?= icon('users', 16) ?> Registered donors</a>
+            <a role="menuitem" href="<?= e(url('marketer/wallet.php')) ?>"><?= icon('money', 16) ?> Earnings &amp; withdrawals</a>
+            <a role="menuitem" href="<?= e(url('marketer/security.php')) ?>"><?= icon('lock', 16) ?> Security</a>
+          <?php else: ?>
+            <a role="menuitem" href="<?= e(url('account/profile.php')) ?>"><?= icon('user', 16) ?> My details</a>
+            <a role="menuitem" href="<?= e(url('account/security.php')) ?>"><?= icon('lock', 16) ?> Security</a>
+            <a role="menuitem" href="<?= e(url('account/referrals.php')) ?>"><?= icon('users', 16) ?> Refer a friend</a>
+            <a role="menuitem" href="<?= e(url('contact.php')) ?>"><?= icon('info', 16) ?> Contact your coordinator</a>
+          <?php endif; ?>
           <a role="menuitem" class="ptop__drop-out" href="<?= e(url('logout.php')) ?>"><?= icon('login', 16) ?> Sign out</a>
         </div>
       </details>
@@ -160,7 +168,7 @@ if ($portal) {
                donor can always reach their account and sign out. */ ?>
       <?php if ($me): ?>
         <span class="nav__sep" aria-hidden="true"></span>
-        <a class="nav__only-mobile" href="<?= e(url('account/')) ?>">My dashboard</a>
+        <a class="nav__only-mobile" href="<?= e(url(portal_home_url($me))) ?>">My dashboard</a>
         <?php if (is_admin()): ?>
           <a class="nav__only-mobile" href="<?= e(url('admin/')) ?>">Administration</a>
         <?php endif; ?>
@@ -174,7 +182,7 @@ if ($portal) {
 
     <div class="header-actions">
       <?php if ($me): ?>
-        <a class="btn btn--ghost btn--sm" href="<?= e(url('account/')) ?>">My Dashboard</a>
+        <a class="btn btn--ghost btn--sm" href="<?= e(url(portal_home_url($me))) ?>">My Dashboard</a>
         <?php if (is_admin()): ?>
           <a class="btn btn--navy btn--sm" href="<?= e(url('admin/')) ?>">Admin</a>
         <?php else: ?>

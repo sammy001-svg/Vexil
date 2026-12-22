@@ -48,6 +48,10 @@ $fields = array(
         'referrals_open'   => array('Referral programme open', 'toggle'),
         'referral_percent' => array('Bonus to the referrer, as a percentage', 'number'),
     ),
+    'Marketer programme' => array(
+        'marketer_commission_percent' => array('Commission on referred donor registration fees (%)', 'number'),
+        'marketer_min_payout_money'   => array('Minimum marketer withdrawal', 'money'),
+    ),
     'Session reminders' => array(
         'sms_reminder_days' => array('Send the reminder this many days ahead', 'number'),
     ),
@@ -63,10 +67,11 @@ if (is_post()) {
                 setting_set($key, input($key) !== '' ? '1' : '0');
             } elseif ($meta[1] === 'money') {
                 $cents = (int) round(((float) str_replace(',', '', input($key))) * 100);
-                setting_set('min_payout_cents', max(0, $cents));
+                $targetKey = $key === 'marketer_min_payout_money' ? 'marketer_min_payout_cents' : 'min_payout_cents';
+                setting_set($targetKey, max(0, $cents));
             } elseif ($meta[1] === 'number') {
-                // Reminder days top out at 30; a percentage at 100.
-                $cap = $key === 'referral_percent' ? 100 : 30;
+                // Reminder days top out at 30; percentages at 100.
+                $cap = in_array($key, array('referral_percent', 'marketer_commission_percent'), true) ? 100 : 30;
                 setting_set($key, max(0, min($cap, (int) input($key))));
             } else {
                 setting_set($key, input($key));
@@ -85,11 +90,15 @@ $values = array();
 foreach ($fields as $group) {
     foreach ($group as $key => $meta) {
         if ($meta[1] === 'money') {
-            $values[$key] = number_format(((int) setting('min_payout_cents', 5000)) / 100, 2, '.', '');
+            $srcKey = $key === 'marketer_min_payout_money' ? 'marketer_min_payout_cents' : 'min_payout_cents';
+            $defVal = $key === 'marketer_min_payout_money' ? 500 : 5000;
+            $values[$key] = number_format(((int) setting($srcKey, $defVal)) / 100, 2, '.', '');
         } elseif ($key === 'sms_reminder_days') {
             $values[$key] = (string) (int) setting('sms_reminder_days', 2);
         } elseif ($key === 'referral_percent') {
             $values[$key] = (string) (int) setting('referral_percent', 15);
+        } elseif ($key === 'marketer_commission_percent') {
+            $values[$key] = (string) (int) setting('marketer_commission_percent', 30);
         } else {
             $values[$key] = setting($key, '');
         }
@@ -126,7 +135,7 @@ foreach ($fields as $group) {
                 <?php elseif ($meta[1] === 'number'): ?>
                   <label class="label" for="<?= e($key) ?>"><?= e($meta[0]) ?></label>
                   <input class="input" type="number" id="<?= e($key) ?>" name="<?= e($key) ?>"
-                         min="0" max="<?= $key === 'referral_percent' ? 100 : 30 ?>" step="1"
+                         min="0" max="<?= in_array($key, array('referral_percent', 'marketer_commission_percent'), true) ? 100 : 30 ?>" step="1"
                          value="<?= e($values[$key]) ?>" style="max-width:9rem">
                   <?php if ($key === 'referral_percent'): ?>
                     <span class="hint">
@@ -135,6 +144,11 @@ foreach ($fields as $group) {
                       &mdash; the referred donor's own compensation is never reduced, so the cost
                       sits on your margin. Changing it affects future bonuses only; what has
                       already been credited stands. <strong>0</strong> closes the programme.
+                    </span>
+                  <?php elseif ($key === 'marketer_commission_percent'): ?>
+                    <span class="hint">
+                      Share of each referred donor&rsquo;s registration fee credited to their marketer
+                      when payment settles (default <strong>30%</strong>).
                     </span>
                   <?php else: ?>
                     <span class="hint">

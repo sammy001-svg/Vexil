@@ -6,7 +6,7 @@ $pageDescription = 'Sign in to your Vexil donor account with the username we ema
                  . 'your email address.';
 
 if (is_logged_in()) {
-    redirect(is_admin() ? 'admin/' : 'account/');
+    redirect(portal_home_url());
 }
 
 $identifier = query('u', '');
@@ -41,6 +41,14 @@ if (is_post()) {
 
             $intended = isset($_SESSION['intended']) ? $_SESSION['intended'] : null;
             unset($_SESSION['intended']);
+
+            if ($user['role'] === 'marketer') {
+                flash('success', 'Signed in. Welcome, ' . e($user['full_name']) . '.');
+                if ($intended && strpos($intended, '/marketer/') === 0) {
+                    redirect($intended);
+                }
+                redirect('marketer/');
+            }
 
             if ($isFirst) {
                 flash('info', '<strong>Welcome, ' . e($user['full_name']) . '.</strong> '

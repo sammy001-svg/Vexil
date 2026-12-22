@@ -34,7 +34,7 @@ function base_url()
     // sub-directory such as http://localhost/vexil/
     $self = isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '';
     $dir  = str_replace('\\', '/', dirname($self));
-    $dir  = preg_replace('#/(account|admin)$#', '', $dir);
+    $dir  = preg_replace('#/(account|admin|marketer)$#', '', $dir);
     $dir  = ($dir === '/' || $dir === '.') ? '' : rtrim($dir, '/');
 
     return $base = $scheme . '://' . $host . $dir;
@@ -126,7 +126,10 @@ function in_portal()
     }
     $script = strtr(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', chr(92), '/');
     $u = function_exists('current_user') ? current_user() : null;
-    return $in = ($u && $u['role'] === 'user' && strpos($script, '/account/') !== false);
+    return $in = (
+        ($u && $u['role'] === 'user' && strpos($script, '/account/') !== false)
+        || ($u && $u['role'] === 'marketer' && strpos($script, '/marketer/') !== false)
+    );
 }
 
 /** `active` when the given file is the current page. */

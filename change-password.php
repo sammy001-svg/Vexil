@@ -21,7 +21,7 @@ $errors    = array();
 // Nothing to do: send them where they were going.
 if (!$forced) {
     flash('info', 'Your password does not need changing. You can change it any time from your account.');
-    redirect(is_admin() ? 'admin/index.php' : 'account/security.php');
+    redirect(is_admin() ? 'admin/index.php' : (is_marketer() ? 'marketer/security.php' : 'account/security.php'));
 }
 
 if (is_post()) {
@@ -55,7 +55,7 @@ if (is_post()) {
 
         flash('success', '<strong>Password set.</strong> Keep it somewhere safe &mdash; '
             . 'nobody at Vexil can see it or recover it for you.');
-        redirect(is_admin() ? 'admin/index.php' : 'account/');
+        redirect(portal_home_url());
     }
 }
 

@@ -6,7 +6,7 @@ $pageDescription = 'Create your Vexil donor account. We email your username stra
                  . 'choose your donor category the first time you sign in.';
 
 if (is_logged_in()) {
-    redirect('account/');
+    redirect(portal_home_url());
 }
 if (setting('registrations_open', '1') !== '1') {
     flash('warning', 'Registration is closed at the moment. Please check back shortly.');
@@ -24,10 +24,9 @@ if ($preselect !== '') {
 }
 $chosen = isset($_SESSION['intended_category']) ? category_find($_SESSION['intended_category']) : null;
 
-// A referral code arrives on the link and has to survive the form being
-// re-rendered with errors, so it is held in the session rather than a hidden
-// field - a hidden field is editable, and this one decides who gets paid.
-$refCode = query('ref', '');
+// A referral or promo code arrives on the link (?ref= or ?promo=) or can
+// be typed directly into the form.
+$refCode = query('ref', query('promo', ''));
 if ($refCode !== '') {
     $refBy = referral_find($refCode);
     if ($refBy) {
@@ -40,6 +39,7 @@ $errors = array();
 $form   = array(
     'full_name' => '', 'email' => '', 'phone' => '', 'dob' => '',
     'country'   => 'Kenya', 'city' => '',
+    'promo_code'=> isset($_SESSION['referred_by_code']) ? $_SESSION['referred_by_code'] : '',
 );
 
 if (is_post()) {
@@ -48,10 +48,24 @@ if (is_post()) {
     foreach (array_keys($form) as $k) {
         $form[$k] = input($k);
     }
+    $form['promo_code'] = strtoupper(preg_replace('/\s+/', '', (string) $form['promo_code']));
     $password = (string) input('password');
     $confirm  = (string) input('password_confirm');
     $agree    = input('agree') !== '';
     $trap     = input('website');
+
+    if ($form['promo_code'] !== '') {
+        $matchedRef = referral_find($form['promo_code']);
+        if (!$matchedRef) {
+            $errors['promo_code'] = 'That promo / referral code was not recognised. Check it or leave blank.';
+            $referrer = null;
+        } else {
+            $referrer = $matchedRef;
+        }
+    } else {
+        $referrer = null;
+        unset($_SESSION['referred_by_code']);
+    }
 
     if ($trap !== '') {
         redirect('login.php');
@@ -119,7 +133,7 @@ if (is_post()) {
             ));
 
             if ($referrer) {
-                referral_attach($userId, $_SESSION['referred_by_code']);
+                referral_attach($userId, referral_code($referrer));
                 unset($_SESSION['referred_by_code']);
             }
 
@@ -191,9 +205,14 @@ require_once __DIR__ . '/includes/header.php';
 
       <?php if ($referrer): ?>
         <div class="callout callout--ok mb-2">
-          <strong><?= e(explode(' ', $referrer['full_name'])[0]) ?> referred you.</strong>
-          Nothing changes for you &mdash; your compensation is exactly the same either way.
-          They earn a bonus from Vexil once you are enrolled.
+          <?php if ($referrer['role'] === 'marketer'): ?>
+            Promo code <strong><?= e(referral_code($referrer)) ?></strong> applied (referred by <?= e($referrer['full_name']) ?>).
+            Nothing changes for your donor compensation.
+          <?php else: ?>
+            <strong><?= e(explode(' ', $referrer['full_name'])[0]) ?> referred you.</strong>
+            Nothing changes for you &mdash; your compensation is exactly the same either way.
+            They earn a bonus from Vexil once you are enrolled.
+          <?php endif; ?>
         </div>
       <?php endif; ?>
 
@@ -264,6 +283,19 @@ require_once __DIR__ . '/includes/header.php';
               <label class="label" for="city">City or town</label>
               <input class="input" type="text" id="city" name="city" value="<?= e($form['city']) ?>"
                      autocomplete="address-level2" placeholder="Nairobi">
+            </div>
+
+            <div class="field field--full">
+              <label class="label" for="promo_code">Promo / referral code <span class="muted">(optional)</span></label>
+              <input class="input<?= isset($errors['promo_code']) ? ' is-invalid' : '' ?>" type="text"
+                     id="promo_code" name="promo_code" value="<?= e($form['promo_code']) ?>"
+                     placeholder="Enter promo code if referred by a marketer or donor"
+                     style="text-transform:uppercase;letter-spacing:.04em">
+              <?php if (isset($errors['promo_code'])): ?>
+                <span class="error-text"><?= e($errors['promo_code']) ?></span>
+              <?php else: ?>
+                <span class="hint">Pre-filled automatically when you open a referral link. Leave blank if none.</span>
+              <?php endif; ?>
             </div>
           </div>
         </fieldset>

@@ -14,7 +14,9 @@ $abCurrent = current_page();
 
 // Which directory are we in? The account pages share file names with the
 // public site (index.php), so the path matters.
-$abInAccount = strpos(str_replace('\\', '/', (string) $_SERVER['SCRIPT_NAME']), '/account/') !== false;
+$abScript    = str_replace('\\', '/', (string) $_SERVER['SCRIPT_NAME']);
+$abInAccount = strpos($abScript, '/account/') !== false;
+$abInMarketer= strpos($abScript, '/marketer/') !== false;
 
 if ($abUser && $abUser['role'] === 'user') {
     // --- Signed-in donor ---------------------------------------------------
@@ -25,6 +27,16 @@ if ($abUser && $abUser['role'] === 'user') {
         array('account/wallet.php',       'wallet.php',        'money',    'Wallet',   0, $abInAccount),
         array('account/notifications.php','notifications.php', 'bell',     'Alerts',   $abUnread, $abInAccount),
         array('account/profile.php',      'profile.php',       'user',     'Account',  0, $abInAccount),
+    );
+} elseif ($abUser && $abUser['role'] === 'marketer') {
+    // --- Signed-in marketer ------------------------------------------------
+    $abUnread = notifications_unread_count($abUser['id']);
+    $abItems  = array(
+        array('marketer/',                 'index.php',         'home',  'Overview', 0, $abInMarketer),
+        array('marketer/donors.php',       'donors.php',        'users', 'Donors',   0, $abInMarketer),
+        array('marketer/wallet.php',       'wallet.php',        'money', 'Wallet',   0, $abInMarketer),
+        array('marketer/notifications.php','notifications.php', 'bell',  'Alerts',   $abUnread, $abInMarketer),
+        array('marketer/security.php',     'security.php',      'lock',  'Security', 0, $abInMarketer),
     );
 } elseif ($abUser) {
     // --- Signed-in staff or administrator ----------------------------------
