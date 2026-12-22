@@ -636,6 +636,19 @@ function sms_text_referral_bonus($amountUsd, $firstName)
         sms_brand(), $amountUsd, $firstName . "'s");
 }
 
+function sms_text_enquiry_reply($fullName, $replyText)
+{
+    $brand = sms_brand();
+    $clean = trim(preg_replace('/\s+/', ' ', (string) $replyText));
+    if ($clean === '') {
+        return '';
+    }
+    if (stripos($clean, $brand . ':') === 0) {
+        return $clean;
+    }
+    return sprintf('%s: Hi %s, %s', $brand, sms_firstname($fullName), $clean);
+}
+
 /**
  * Shillings for an SMS body. Accepts an int, a numeric string, or an already
  * formatted "KES 5,000", because a caller passing the display form is an easy

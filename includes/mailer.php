@@ -821,6 +821,40 @@ function mail_custom(array $user, $subject, $messageText)
         array('to_name' => $user['full_name'], 'template' => 'custom'));
 }
 
+/** 18. Staff response to a public contact-form enquiry. */
+function mail_enquiry_reply(array $enquiry, $subject, $replyText, $hasAccount = false)
+{
+    $origSnippet = '<div style="margin:22px 0 4px;padding:14px 16px;background-color:#F4F7F9;'
+                 . 'border:1px solid #DCE4EA;border-left:3px solid #9CB0BE;border-radius:4px;'
+                 . 'font:400 13px/1.55 Helvetica,Arial,sans-serif;color:#5A6B7B">'
+                 . '<div style="font-weight:700;color:#16242E;margin-bottom:4px">Your enquiry ('
+                 . e(fmt_date($enquiry['created_at'], 'j M Y'))
+                 . (!empty($enquiry['subject']) ? ' &middot; ' . e($enquiry['subject']) : '')
+                 . ')</div>'
+                 . '<div style="white-space:pre-line">' . e(excerpt($enquiry['message'], 500)) . '</div>'
+                 . '</div>';
+
+    $body = '<p>Hello ' . e($enquiry['name']) . ',</p>'
+          . '<p>' . nl2br(e(trim((string) $replyText))) . '</p>'
+          . $origSnippet
+          . '<p style="font-size:13px;color:#5A6B7B">If you have follow-up questions, simply reply '
+          . 'to this email or visit our contact page.</p>';
+
+    $cta = $hasAccount
+        ? array('text' => 'Sign in to your account', 'url' => url('login.php'))
+        : array('text' => 'Contact donor services', 'url' => url('contact.php'));
+
+    $replyTo = trim((string) setting('contact_email', cred('MAIL_REPLY_TO', '')));
+
+    return send_mail($enquiry['email'], $subject,
+        mail_layout($subject, $body, $cta),
+        array(
+            'to_name'  => $enquiry['name'],
+            'template' => 'enquiry_reply',
+            'reply_to' => $replyTo !== '' ? $replyTo : cred('MAIL_REPLY_TO', ''),
+        ));
+}
+
 /** Shared two-column detail table used by several templates. */
 function mail_detail_rows(array $rows)
 {
