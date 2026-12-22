@@ -151,6 +151,10 @@ if (is_post()) {
             $res = mpesa_test_credentials();
             flash($res['ok'] ? 'success' : 'error', e($res['message']));
 
+        } elseif ($action === 'register_c2b') {
+            $res = c2b_register_urls();
+            flash($res['ok'] ? 'success' : 'error', e($res['message']));
+
         } elseif ($action === 'find_sms_endpoint') {
             $res = shanfix_discover_endpoint();
 
@@ -512,6 +516,37 @@ function src_note($const)
         <code style="word-break:break-all"><?= e($mp['callback']) ?></code>
         <?= $mp['callback_ok'] ? badge('approved', 'Reachable') : badge('rejected', 'Will not work') ?>
       </div>
+
+      <?php if (manual_pay_installed()):
+        $c2bRegAt = setting('c2b_registered_at', '');
+        $paybillNo = manual_paybill_number(); ?>
+        <hr>
+        <h3 style="font-size:.96rem;margin-bottom:.4rem">Paybill C2B auto-verification</h3>
+        <p class="muted" style="font-size:.86rem;margin-bottom:.75rem">
+          When registered with Safaricom, manual Paybill payments to
+          <strong><?= $paybillNo !== '' ? e($paybillNo) : 'your Paybill' ?></strong>
+          are delivered straight to Vexil so submitted M-Pesa codes verify automatically.
+          Status: <?= $c2bRegAt !== ''
+              ? badge('approved', 'Registered ' . e(fmt_date($c2bRegAt, 'j M Y')))
+              : badge('pending', 'Not registered yet') ?>
+        </p>
+        <div class="callout mb-2" style="font-size:.83rem">
+          <strong>Confirmation URL:</strong><br>
+          <code style="word-break:break-all"><?= e(c2b_url('confirmation')) ?></code>
+        </div>
+        <form method="post" data-guard>
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="register_c2b">
+          <button class="btn btn--outline btn--block" type="submit"
+                  data-busy="Registering with Safaricom..."
+                  <?= $admin && $paybillNo !== '' ? '' : 'disabled' ?>>
+            Register Paybill confirmations with Safaricom
+          </button>
+          <?php if ($paybillNo === ''): ?>
+            <span class="hint mt-1" style="display:block">Set a Shortcode above (or Paybill in Settings) first.</span>
+          <?php endif; ?>
+        </form>
+      <?php endif; ?>
     </div>
   </div>
 </div>

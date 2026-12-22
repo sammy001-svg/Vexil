@@ -17,7 +17,10 @@ $pendingApps  = (int) scalar('SELECT COUNT(*) FROM applications WHERE status IN 
 $pendingPays  = (int) scalar('SELECT COUNT(*) FROM payouts WHERE status IN ("requested","approved")', array(), 0);
 $unreadMsgs   = (int) scalar('SELECT COUNT(*) FROM contact_messages WHERE is_read = 0', array(), 0);
 $todaySessions= (int) scalar('SELECT COUNT(*) FROM appointments WHERE status = "scheduled" AND session_date = CURDATE()', array(), 0);
-$openFees     = (int) scalar('SELECT COUNT(*) FROM payments WHERE status IN ("pending","processing")', array(), 0);
+$openFees     = (int) scalar(
+    'SELECT COUNT(*) FROM payments WHERE status IN ("pending","processing")'
+    . (manual_pay_installed() ? ' OR (manual_status = "submitted" AND status <> "paid")' : ''),
+    array(), 0);
 $failedSms    = (int) scalar('SELECT COUNT(*) FROM sms_log WHERE status = "failed" AND created_at > (UTC_TIMESTAMP() - INTERVAL 1 DAY)', array(), 0);
 
 $navGroups = array(

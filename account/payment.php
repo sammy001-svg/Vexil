@@ -12,7 +12,7 @@ $ref     = query('ref', '');
 $payment = $ref !== '' ? payment_by_reference($ref) : null;
 
 if (!$payment) {
-    // Fall back to the newest unsettled payment on this account.
+    // Fall back to the newest unsettled (or most recent) payment on this account.
     $payment = one('SELECT * FROM payments WHERE user_id = ? ORDER BY id DESC LIMIT 1',
         array((int) $me['id']));
 }
@@ -22,10 +22,11 @@ if (!$payment || (int) $payment['user_id'] !== (int) $me['id']) {
     redirect('account/');
 }
 
-$category = $payment['category_id'] ? category_find($payment['category_id']) : null;
-$app      = $payment['application_id']
-          ? one('SELECT * FROM applications WHERE id = ?', array((int) $payment['application_id']))
-          : null;
+$category   = $payment['category_id'] ? category_find($payment['category_id']) : null;
+$app        = $payment['application_id']
+            ? one('SELECT * FROM applications WHERE id = ?', array((int) $payment['application_id']))
+            : null;
+$accountRef = payment_account_ref($payment);
 
 // --- AJAX status poll -------------------------------------------------------
 if (query('poll', '') === '1') {
@@ -41,23 +42,36 @@ if (query('poll', '') === '1') {
         }
     }
 
+    // For a submitted Paybill code, check whether Safaricom's C2B notice has landed since.
+    if ($fresh['status'] !== 'paid' && manual_pay_installed()
+        && isset($fresh['manual_status']) && $fresh['manual_status'] === 'submitted') {
+        if (manual_payment_recheck($fresh['id'])) {
+            $fresh = payment_find($fresh['id']);
+        }
+    }
+
     echo json_encode(array(
-        'status' => $fresh['status'],
-        'text'   => $fresh['result_desc'],
-        'done'   => in_array($fresh['status'], array('paid', 'failed', 'cancelled', 'expired'), true),
-        'paid'   => $fresh['status'] === 'paid',
+        'status'        => $fresh['status'],
+        'manual_status' => isset($fresh['manual_status']) ? $fresh['manual_status'] : null,
+        'text'          => $fresh['result_desc'],
+        'done'          => in_array($fresh['status'], array('paid', 'failed', 'cancelled', 'expired'), true)
+                           || (isset($fresh['manual_status']) && $fresh['manual_status'] === 'rejected'),
+        'paid'          => $fresh['status'] === 'paid',
     ));
     exit;
 }
 
 // --- Actions ----------------------------------------------------------------
-$error = null;
+$error       = null;
+$manualError = null;
+$forceTab    = '';
 
 if (is_post()) {
     csrf_verify();
     $action = input('action');
 
     if ($action === 'pay') {
+        $forceTab = 'stk';
         $phone = input('phone') !== '' ? input('phone') : $me['phone'];
         $norm  = msisdn($phone);
 
@@ -81,19 +95,74 @@ if (is_post()) {
             }
             $error = $pushError;
         }
-    }
 
-    if ($action === 'recheck') {
+    } elseif ($action === 'recheck') {
+        $forceTab = 'stk';
         payment_reconcile($payment['id'], $note);
         flash('info', e($note));
         redirect('account/payment.php?ref=' . urlencode($payment['reference']));
+
+    } elseif ($action === 'manual_submit') {
+        $forceTab = 'manual';
+        $rawCode  = input('mpesa_code');
+        $phone    = input('manual_phone');
+        $outcome  = manual_payment_submit($payment['id'], $rawCode, $phone, $manualError);
+
+        if ($outcome === 'verified') {
+            flash('success', '<strong>Payment verified.</strong> Your Paybill payment has been confirmed '
+                . 'with Safaricom and your application is now with our clinical team.');
+            redirect('account/payment.php?ref=' . urlencode($payment['reference']));
+        } elseif ($outcome === 'submitted') {
+            $fresh = payment_find($payment['id']);
+            flash('info', '<strong>M-Pesa code received (<code>' . e($fresh['manual_code']) . '</code>).</strong> '
+                . 'We are verifying your Paybill payment. Your application is released for review as soon as it confirms.');
+            redirect('account/payment.php?ref=' . urlencode($payment['reference']) . '&method=manual');
+        }
+
+    } elseif ($action === 'manual_recheck') {
+        $forceTab = 'manual';
+        if (manual_payment_recheck($payment['id'])) {
+            flash('success', '<strong>Payment verified.</strong> Safaricom confirmed your Paybill payment '
+                . 'and your application is now in review.');
+        } else {
+            flash('info', 'Safaricom has not delivered a confirmation for this code yet. If you paid '
+                . 'moments ago, wait a minute or let our team confirm it against the statement.');
+        }
+        redirect('account/payment.php?ref=' . urlencode($payment['reference']) . '&method=manual');
     }
 }
 
-$payment  = payment_find($payment['id']);
-$waiting  = $payment['status'] === 'processing';
-$settled  = $payment['status'] === 'paid';
-$mpesaOff = mpesa_unavailable_reason();
+$payment         = payment_find($payment['id']);
+$waiting         = $payment['status'] === 'processing';
+$settled         = $payment['status'] === 'paid';
+$mpesaOff        = mpesa_unavailable_reason();
+$stkAvailable    = ($mpesaOff === null);
+$manualAvailable = manual_pay_enabled();
+$paybill         = manual_paybill_number();
+$paybillName     = manual_paybill_name();
+$manualStatus    = isset($payment['manual_status']) ? $payment['manual_status'] : null;
+$manualCode      = isset($payment['manual_code']) ? $payment['manual_code'] : null;
+$manualNote      = isset($payment['manual_note']) ? $payment['manual_note'] : null;
+$manualSubmitted = ($manualStatus === 'submitted' && !$settled);
+$manualRejected  = ($manualStatus === 'rejected' && !$settled);
+$manualAttempts  = isset($payment['manual_attempts']) ? (int) $payment['manual_attempts'] : 0;
+
+if ($forceTab !== '') {
+    $activeTab = $forceTab;
+} elseif (query('method', '') === 'manual') {
+    $activeTab = $manualAvailable ? 'manual' : 'stk';
+} elseif (query('method', '') === 'stk') {
+    $activeTab = 'stk';
+} elseif ($waiting) {
+    $activeTab = 'stk';
+} elseif ($manualSubmitted || $manualRejected || (!$stkAvailable && $manualAvailable)
+          || (isset($payment['method']) && $payment['method'] === 'manual' && $payment['status'] === 'pending')) {
+    $activeTab = 'manual';
+} else {
+    $activeTab = 'stk';
+}
+
+$shouldPoll = ($waiting || $manualSubmitted) && !$settled;
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -112,8 +181,7 @@ require_once __DIR__ . '/../includes/header.php';
                 : 'One-off Vexil registration fee.',
             'crumb' => 'Registration fee',
             'meta'  => array(
-                '<span class="chip">' . icon('card', 14) . ' '
-                . e($payment['reference']) . '</span>',
+                '<span class="chip">' . icon('card', 14) . ' ' . e($accountRef) . '</span>',
                 '<span class="chip">Paid in KES by M-Pesa</span>',
                 badge($payment['status']),
             ),
@@ -125,6 +193,9 @@ require_once __DIR__ . '/../includes/header.php';
 
         <?php if ($error): ?>
           <div class="alert alert--error"><?= e($error) ?></div>
+        <?php endif; ?>
+        <?php if ($manualError): ?>
+          <div class="alert alert--error"><?= e($manualError) ?></div>
         <?php endif; ?>
 
         <?php /* ------------------------------------------------- settled -- */ ?>
@@ -140,10 +211,12 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="panel__body">
               <dl class="definition">
                 <dt>Amount</dt><dd><?= e(kes($payment['amount_kes'])) ?></dd>
+                <dt>Method</dt>
+                <dd><?= (isset($payment['method']) && $payment['method'] === 'manual') ? 'M-Pesa Paybill (manual)' : 'M-Pesa Express' ?></dd>
                 <dt>M-Pesa receipt</dt>
-                <dd><code class="mono"><?= e($payment['mpesa_receipt'] ? $payment['mpesa_receipt'] : 'pending') ?></code></dd>
-                <dt>Our reference</dt><dd><code class="mono"><?= e($payment['reference']) ?></code></dd>
-                <dt>Paid from</dt><dd><?= e(msisdn_display($payment['msisdn'])) ?></dd>
+                <dd><code class="mono"><?= e($payment['mpesa_receipt'] ? $payment['mpesa_receipt'] : ($manualCode ? $manualCode : 'pending')) ?></code></dd>
+                <dt>Account reference</dt><dd><code class="mono"><?= e($accountRef) ?></code></dd>
+                <dt>Payment reference</dt><dd><code class="mono"><?= e($payment['reference']) ?></code></dd>
                 <dt>Paid on</dt><dd><?= e(fmt_date($payment['paid_at'], 'j F Y, g:i A')) ?></dd>
                 <?php if ($category): ?>
                   <dt>Programme</dt><dd><?= e($category['name']) ?></dd>
@@ -164,82 +237,271 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="session-card__date"><?= e(kes($payment['amount_kes'])) ?></div>
             <div class="session-card__where">
               <?= $category ? e($category['name']) . ' registration fee' : 'Registration fee' ?>
-              &middot; one-off, payable by M-Pesa
+              &middot; Account reference <code class="mono"><?= e($accountRef) ?></code>
             </div>
           </div>
 
-          <?php if ($mpesaOff): ?>
+          <?php if (!$stkAvailable && !$manualAvailable): ?>
             <div class="alert alert--warning">
               <strong>M-Pesa is not available right now.</strong> <?= e($mpesaOff) ?>
               <div class="mt-1">Please <a href="<?= e(url('contact.php')) ?>">contact donor services</a>
                 and we will take your payment another way.</div>
             </div>
+          <?php elseif (!$stkAvailable && $manualAvailable): ?>
+            <div class="callout" style="margin-bottom:1.1rem">
+              <strong>Direct phone prompts are offline right now.</strong> Use the M-Pesa Paybill option
+              below with account number <code><?= e($accountRef) ?></code> and enter your M-Pesa transaction
+              code to confirm payment.
+            </div>
           <?php endif; ?>
 
-          <div class="grid grid--split" style="--split:1.3fr 1fr;gap:1.4rem;align-items:start;">
+          <div class="grid grid--split" style="--split:1.35fr 1fr;gap:1.4rem;align-items:start;">
 
             <div class="panel">
               <div class="panel__head">
-                <h2>Pay by M-Pesa</h2>
-                <?= badge($payment['status']) ?>
+                <h2>Complete registration payment</h2>
+                <?= badge($manualSubmitted ? 'submitted' : $payment['status'],
+                          $manualSubmitted ? 'Verifying code' : null) ?>
               </div>
               <div class="panel__body">
 
-                <?php if ($waiting): ?>
-                  <div class="callout" id="pay-waiting">
-                    <strong>Waiting for your PIN&hellip;</strong>
-                    <p style="margin:.4rem 0 0">
-                      An M-Pesa prompt was sent to <strong><?= e(msisdn_display($payment['msisdn'])) ?></strong>.
-                      Unlock your phone, enter your M-Pesa PIN, and this page will update by itself.
-                    </p>
-                    <p class="muted" style="font-size:.85rem;margin:.6rem 0 0">
-                      No prompt? It can take up to 30 seconds. If nothing arrives, wait for this to
-                      time out and try again.
-                    </p>
-                  </div>
-
-                  <form method="post" class="mt-2">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="action" value="recheck">
-                    <button class="btn btn--ghost btn--sm" type="submit">Check the status now</button>
-                  </form>
-
-                <?php else: ?>
-
-                  <?php if (in_array($payment['status'], array('failed', 'cancelled', 'expired'), true)): ?>
-                    <div class="alert alert--error">
-                      <strong>That attempt did not go through.</strong>
-                      <?= e($payment['result_desc'] ? $payment['result_desc'] : 'Please try again.') ?>
-                    </div>
-                  <?php endif; ?>
-
-                  <p>Enter the Safaricom number you want to pay from. We will send an M-Pesa
-                     prompt to that handset; you confirm it by entering your PIN.</p>
-
-                  <form method="post" data-guard novalidate>
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="action" value="pay">
-
-                    <div class="field">
-                      <label class="label" for="phone">M-Pesa number</label>
-                      <input class="input" type="tel" id="phone" name="phone"
-                             value="<?= e(msisdn_display($payment['msisdn'] ? $payment['msisdn'] : $me['phone'])) ?>"
-                             placeholder="0712 345 678" required<?= $mpesaOff ? ' disabled' : '' ?>>
-                      <span class="hint">Safaricom numbers only. The phone must be with you now.</span>
-                    </div>
-
-                    <button class="btn btn--lg btn--block" type="submit"
-                            data-busy="Sending the prompt..."<?= $mpesaOff ? ' disabled' : '' ?>>
-                      Send M-Pesa prompt for <?= e(kes($payment['amount_kes'])) ?>
+                <?php if ($stkAvailable && $manualAvailable): ?>
+                  <div class="pay-tabs" role="tablist" aria-label="Payment method">
+                    <button class="pay-tab<?= $activeTab === 'stk' ? ' is-active' : '' ?>"
+                            type="button" role="tab"
+                            aria-selected="<?= $activeTab === 'stk' ? 'true' : 'false' ?>"
+                            data-pay-tab="stk">
+                      <span class="pay-tab__title">M-Pesa Express</span>
+                      <span class="pay-tab__sub">Instant PIN prompt to your phone</span>
                     </button>
-                  </form>
+                    <button class="pay-tab<?= $activeTab === 'manual' ? ' is-active' : '' ?>"
+                            type="button" role="tab"
+                            aria-selected="<?= $activeTab === 'manual' ? 'true' : 'false' ?>"
+                            data-pay-tab="manual">
+                      <span class="pay-tab__title">M-Pesa Paybill</span>
+                      <span class="pay-tab__sub">Paybill + code verification</span>
+                    </button>
+                  </div>
+                <?php endif; ?>
 
+                <?php /* ===================================== OPTION 1: STK = */ ?>
+                <div data-pay-pane="stk"<?= $activeTab === 'stk' ? '' : ' hidden' ?>>
+                  <?php if ($waiting): ?>
+                    <div class="callout" id="pay-waiting">
+                      <strong>Waiting for your PIN&hellip;</strong>
+                      <p style="margin:.4rem 0 0">
+                        An M-Pesa prompt was sent to <strong><?= e(msisdn_display($payment['msisdn'])) ?></strong>.
+                        Unlock your phone, enter your M-Pesa PIN, and this page will update by itself.
+                      </p>
+                      <p class="muted" style="font-size:.85rem;margin:.6rem 0 0">
+                        No prompt? It can take up to 30 seconds. If nothing arrives, you can pay using
+                        <strong>M-Pesa Paybill</strong> instead.
+                      </p>
+                    </div>
+
+                    <form method="post" class="mt-2">
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="action" value="recheck">
+                      <button class="btn btn--ghost btn--sm" type="submit">Check prompt status now</button>
+                    </form>
+
+                  <?php elseif ($stkAvailable): ?>
+
+                    <?php if (in_array($payment['status'], array('failed', 'cancelled', 'expired'), true)): ?>
+                      <div class="alert alert--error">
+                        <strong>That prompt did not go through.</strong>
+                        <?= e($payment['result_desc'] ? $payment['result_desc'] : 'Please try again, or switch to M-Pesa Paybill above.') ?>
+                      </div>
+                    <?php endif; ?>
+
+                    <p>Enter the Safaricom number you want to pay from. We will send an M-Pesa
+                       prompt to that handset; you confirm it by entering your PIN.</p>
+
+                    <form method="post" data-guard novalidate>
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="action" value="pay">
+
+                      <div class="field">
+                        <label class="label" for="phone">M-Pesa number</label>
+                        <input class="input" type="tel" id="phone" name="phone"
+                               value="<?= e(msisdn_display($payment['msisdn'] ? $payment['msisdn'] : $me['phone'])) ?>"
+                               placeholder="0712 345 678" required>
+                        <span class="hint">Safaricom numbers only. Keep the phone unlocked beside you.</span>
+                      </div>
+
+                      <button class="btn btn--lg btn--block" type="submit"
+                              data-busy="Sending the prompt...">
+                        Send M-Pesa prompt for <?= e(kes($payment['amount_kes'])) ?>
+                      </button>
+                    </form>
+
+                  <?php else: ?>
+                    <p class="muted">Instant phone prompts are currently unavailable (<?= e($mpesaOff) ?>).
+                       Use the M-Pesa Paybill tab to pay directly.</p>
+                  <?php endif; ?>
+                </div>
+
+                <?php /* ============================== OPTION 2: PAYBILL ==== */ ?>
+                <?php if ($manualAvailable): ?>
+                  <div data-pay-pane="manual"<?= $activeTab === 'manual' ? '' : ' hidden' ?>>
+
+                    <div class="paybill-slip">
+                      <div class="paybill-slip__head">
+                        <span>Lipa na M-Pesa &middot; Paybill Details</span>
+                        <span><?= e($paybillName) ?></span>
+                      </div>
+
+                      <div class="paybill-slip__row">
+                        <div>
+                          <span class="paybill-slip__label">Business Number (Paybill)</span>
+                          <span class="paybill-slip__sub">Enter under Pay Bill</span>
+                        </div>
+                        <div class="paybill-slip__right">
+                          <span class="paybill-slip__val"><?= e($paybill) ?></span>
+                          <button class="copy-btn" type="button" data-copy="<?= e($paybill) ?>">
+                            <span data-copy-label>Copy</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div class="paybill-slip__row">
+                        <div>
+                          <span class="paybill-slip__label">Account Number</span>
+                          <span class="paybill-slip__sub">Your unique application reference</span>
+                        </div>
+                        <div class="paybill-slip__right">
+                          <span class="paybill-slip__val"><?= e($accountRef) ?></span>
+                          <button class="copy-btn" type="button" data-copy="<?= e($accountRef) ?>">
+                            <span data-copy-label>Copy</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div class="paybill-slip__row">
+                        <div>
+                          <span class="paybill-slip__label">Exact Amount</span>
+                          <span class="paybill-slip__sub">Must match in full</span>
+                        </div>
+                        <div class="paybill-slip__right">
+                          <span class="paybill-slip__val">KES <?= number_format((int) $payment['amount_kes']) ?></span>
+                          <button class="copy-btn" type="button" data-copy="<?= (int) $payment['amount_kes'] ?>">
+                            <span data-copy-label>Copy</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <?php if ($manualSubmitted): ?>
+                      <div class="callout" style="margin-bottom:1.1rem">
+                        <strong>Verifying M-Pesa code <code><?= e($manualCode) ?></code></strong>
+                        <p style="margin:.35rem 0 0">
+                          Submitted <?= e(fmt_date($payment['manual_submitted_at'], 'j M Y, g:i A')) ?> UTC.
+                          <?php if ($manualNote): ?>
+                            <br><?= e($manualNote) ?>
+                          <?php else: ?>
+                            We match codes automatically as Safaricom confirms them, or our team verifies
+                            against the M-Pesa statement. This page updates automatically once verified.
+                          <?php endif; ?>
+                        </p>
+                      </div>
+
+                      <form method="post" class="mb-2">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action" value="manual_recheck">
+                        <button class="btn btn--outline btn--sm" type="submit" data-busy="Checking...">
+                          Check Safaricom confirmation now
+                        </button>
+                      </form>
+
+                      <?php if ($manualAttempts < MANUAL_PAY_MAX_ATTEMPTS): ?>
+                        <details class="mt-2">
+                          <summary style="cursor:pointer;font-size:.86rem;color:var(--primary);font-weight:600">
+                            Entered the wrong transaction code? Submit a corrected code
+                          </summary>
+                          <div style="margin-top:.85rem">
+                      <?php endif; ?>
+                    <?php elseif ($manualRejected): ?>
+                      <div class="alert alert--error" style="margin-bottom:1rem">
+                        <strong>Previous code was not confirmed.</strong>
+                        <?= e($manualNote ? $manualNote : 'Check your M-Pesa confirmation SMS and try again.') ?>
+                      </div>
+                    <?php endif; ?>
+
+                    <?php if ((!$manualSubmitted && $manualAttempts < MANUAL_PAY_MAX_ATTEMPTS)
+                              || ($manualSubmitted && $manualAttempts < MANUAL_PAY_MAX_ATTEMPTS)): ?>
+                      <?php if (!$manualSubmitted): ?>
+                        <ol class="cflow" style="margin-bottom:1.1rem">
+                          <li class="cflow__step">
+                            <span class="cflow__num">1</span>
+                            <span class="cflow__body">
+                              <strong>Open M-Pesa &rarr; Lipa na M-Pesa &rarr; Pay Bill</strong>
+                              <span class="cflow__note">Enter Business no. <code><?= e($paybill) ?></code> and Account no. <code><?= e($accountRef) ?></code>.</span>
+                            </span>
+                          </li>
+                          <li class="cflow__step">
+                            <span class="cflow__num">2</span>
+                            <span class="cflow__body">
+                              <strong>Pay KES <?= number_format((int) $payment['amount_kes']) ?></strong>
+                              <span class="cflow__note">Confirm the Paybill name (<strong><?= e($paybillName) ?></strong>) and enter your M-Pesa PIN.</span>
+                            </span>
+                          </li>
+                          <li class="cflow__step">
+                            <span class="cflow__num">3</span>
+                            <span class="cflow__body">
+                              <strong>Verify your payment below</strong>
+                              <span class="cflow__note">Type the 10-character M-Pesa code (e.g. <code>SLK4H7XQ2P</code>) or paste the confirmation SMS.</span>
+                            </span>
+                          </li>
+                        </ol>
+                      <?php endif; ?>
+
+                      <form method="post" data-guard novalidate>
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action" value="manual_submit">
+
+                        <div class="field">
+                          <label class="label" for="mpesa_code">M-Pesa payment code (or full SMS) <span class="req">*</span></label>
+                          <input class="input input--code" type="text" id="mpesa_code" name="mpesa_code"
+                                 value="<?= e(is_post() && input('action') === 'manual_submit' ? input('mpesa_code') : '') ?>"
+                                 placeholder="e.g. SLK4H7XQ2P" autocomplete="off" required>
+                          <span class="hint">10 letters and numbers from your M-Pesa SMS, or paste the whole message and we will extract the code.</span>
+                        </div>
+
+                        <div class="field">
+                          <label class="label" for="manual_phone">Phone number you paid from <span class="muted">(optional)</span></label>
+                          <input class="input" type="tel" id="manual_phone" name="manual_phone"
+                                 value="<?= e(msisdn_display(
+                                     is_post() && input('action') === 'manual_submit'
+                                         ? input('manual_phone')
+                                         : (!empty($payment['manual_phone']) ? $payment['manual_phone'] : ($payment['msisdn'] ? $payment['msisdn'] : $me['phone']))
+                                 )) ?>"
+                                 placeholder="0712 345 678">
+                          <span class="hint">Helpful if you paid using someone else&rsquo;s Safaricom line.</span>
+                        </div>
+
+                        <button class="btn btn--lg btn--block" type="submit" data-busy="Verifying payment code...">
+                          <?= $manualSubmitted ? 'Update &amp; verify M-Pesa code' : 'Verify &amp; complete payment' ?>
+                        </button>
+                      </form>
+
+                      <?php if ($manualSubmitted): ?>
+                          </div>
+                        </details>
+                      <?php endif; ?>
+                    <?php elseif ($manualAttempts >= MANUAL_PAY_MAX_ATTEMPTS): ?>
+                      <div class="alert alert--error">
+                        Maximum code attempts reached for this payment. Please
+                        <a href="<?= e(url('contact.php')) ?>">contact donor services</a> with your M-Pesa
+                        message and we will verify it by hand.
+                      </div>
+                    <?php endif; ?>
+
+                  </div>
                 <?php endif; ?>
 
                 <div class="callout callout--warn mt-2">
                   <strong>Vexil will never phone or text you asking for your M-Pesa PIN.</strong>
-                  You enter your PIN only into the prompt that appears on your own handset,
-                  never by reading it out to anyone.
+                  Enter your PIN only into your own handset&rsquo;s official M-Pesa prompt or menu.
                 </div>
               </div>
             </div>
@@ -258,9 +520,9 @@ require_once __DIR__ . '/../includes/header.php';
                     paid
                     <?php if ($category): ?>
                       <strong><?= e(money($category['price_cents'])) ?></strong> per approved
-                      collection, in US dollars.
+                      collection, in <?= e(CURRENCY) ?>.
                     <?php else: ?>
-                      per approved collection, in US dollars.
+                      per approved collection, in <?= e(CURRENCY) ?>.
                     <?php endif; ?>
                   </p>
                   <?php if ($category && (int) $category['price_cents'] > 0): ?>
@@ -276,18 +538,22 @@ require_once __DIR__ . '/../includes/header.php';
               </div>
 
               <div class="panel">
-                <div class="panel__head"><h2>Attempts</h2></div>
+                <div class="panel__head"><h2>Payment details</h2></div>
                 <div class="panel__body">
                   <dl class="definition">
-                    <dt>Reference</dt><dd><code class="mono"><?= e($payment['reference']) ?></code></dd>
+                    <dt>Account ref</dt><dd><code class="mono"><?= e($accountRef) ?></code></dd>
+                    <dt>Payment ref</dt><dd><code class="mono"><?= e($payment['reference']) ?></code></dd>
                     <dt>Status</dt><dd><?= badge($payment['status']) ?></dd>
-                    <dt>Attempts</dt><dd><?= (int) $payment['attempts'] ?> of 6</dd>
+                    <dt>STK attempts</dt><dd><?= (int) $payment['attempts'] ?> of 6</dd>
+                    <?php if ($manualAvailable): ?>
+                      <dt>Code submissions</dt><dd><?= (int) $manualAttempts ?> of <?= (int) MANUAL_PAY_MAX_ATTEMPTS ?></dd>
+                    <?php endif; ?>
                     <dt>Created</dt><dd><?= e(fmt_date($payment['created_at'], 'j M Y, g:i A')) ?></dd>
                   </dl>
                   <p class="hint mt-2">
-                    Charged but still showing unpaid? Use <em>Check the status now</em>, or
-                    <a href="<?= e(url('contact.php')) ?>">contact us</a> with your M-Pesa
-                    receipt number and we will reconcile it by hand.
+                    Charged via prompt or Paybill and still showing unpaid? Enter your M-Pesa code
+                    under <em>M-Pesa Paybill</em>, or
+                    <a href="<?= e(url('contact.php')) ?>">contact us</a> with your receipt code.
                   </p>
                 </div>
               </div>
@@ -301,7 +567,30 @@ require_once __DIR__ . '/../includes/header.php';
   </div>
 </section>
 
-<?php if ($waiting): ?>
+<?php if ($stkAvailable && $manualAvailable): ?>
+<script>
+(function () {
+  'use strict';
+  var tabs = document.querySelectorAll('[data-pay-tab]');
+  var panes = document.querySelectorAll('[data-pay-pane]');
+  function showTab(name) {
+    Array.prototype.forEach.call(tabs, function (t) {
+      var on = t.getAttribute('data-pay-tab') === name;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    Array.prototype.forEach.call(panes, function (p) {
+      p.hidden = p.getAttribute('data-pay-pane') !== name;
+    });
+  }
+  Array.prototype.forEach.call(tabs, function (t) {
+    t.addEventListener('click', function () { showTab(t.getAttribute('data-pay-tab')); });
+  });
+}());
+</script>
+<?php endif; ?>
+
+<?php if ($shouldPoll): ?>
 <script>
 (function () {
   'use strict';

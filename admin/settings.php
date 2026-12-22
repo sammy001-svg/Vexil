@@ -26,9 +26,13 @@ $fields = array(
         'min_payout_money'   => array('Minimum withdrawal', 'money'),
     ),
     'Registration fees' => array(
-        'fee_required'      => array('Collect a registration fee before review', 'toggle'),
-        'mpesa_enabled'     => array('M-Pesa STK Push available to applicants', 'toggle'),
-        'fee_currency_note' => array('Note shown to applicants about currency', 'textarea'),
+        'fee_required'         => array('Collect a registration fee before review', 'toggle'),
+        'mpesa_enabled'        => array('M-Pesa STK Push available to applicants', 'toggle'),
+        'manual_pay_enabled'   => array('Offer manual M-Pesa Paybill option (with code verification)', 'toggle'),
+        'manual_paybill'       => array('Paybill Business Number (blank = Daraja shortcode)', 'text'),
+        'manual_paybill_name'  => array('Paybill account name shown to donors', 'text'),
+        'payments_alert_email' => array('Alert email when a donor submits a Paybill code', 'email'),
+        'fee_currency_note'    => array('Note shown to applicants about currency', 'textarea'),
     ),
     'SMS notifications' => array(
         'sms_enabled'        => array('Send SMS at all', 'toggle'),
@@ -205,6 +209,10 @@ foreach ($fields as $group) {
             <dd><?= mpesa_unavailable_reason() === null
                   ? badge('approved', e(MPESA_ENV) . ' / ' . e(MPESA_SHORTCODE))
                   : badge('rejected', 'Not configured') ?></dd>
+            <dt>Paybill (manual)</dt>
+            <dd><?= manual_pay_enabled()
+                  ? badge('approved', 'Paybill ' . e(manual_paybill_number()))
+                  : badge('cancelled', manual_pay_unavailable_reason() ? 'Off / needs setup' : 'Off') ?></dd>
             <dt>M-Pesa callback</dt><dd class="mono-sm"><?= e(mpesa_callback_url()) ?></dd>
             <dt>Debug mode</dt><dd><?= DEBUG ? badge('rejected', 'ON - turn off in production') : badge('approved', 'Off') ?></dd>
             <dt>PHP version</dt><dd><?= e(PHP_VERSION) ?></dd>

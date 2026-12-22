@@ -2383,6 +2383,59 @@ body.modal-open { overflow: hidden; }
   .pfoot__inner { justify-content: center; text-align: center; }
 }
 
+/* --- Registration fee method switcher & Paybill card ---------------------- */
+.pay-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: .5rem;
+  padding: .35rem; margin-bottom: 1.25rem;
+  background-color: var(--bg-tint); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.pay-tab {
+  appearance: none; background: transparent; border: 1px solid transparent;
+  border-radius: calc(var(--radius) - 2px); padding: .62rem .8rem;
+  text-align: left; cursor: pointer; font: inherit; color: var(--body);
+  transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.pay-tab:hover { color: var(--navy); background-color: rgba(255,255,255,.55); }
+.pay-tab.is-active {
+  background-color: #fff; color: var(--navy);
+  border-color: var(--line); box-shadow: 0 1px 3px rgba(12,43,62,.06);
+}
+.pay-tab__title { display: flex; align-items: center; gap: .4rem; font-size: .9rem; font-weight: 650; }
+.pay-tab__sub { display: block; margin-top: .14rem; font-size: .76rem; color: var(--muted); }
+@media (max-width: 520px) { .pay-tabs { grid-template-columns: 1fr; } }
+
+.paybill-slip {
+  background-color: var(--navy); color: #E2ECF3;
+  border-radius: var(--radius-lg); padding: 1.05rem 1.2rem; margin-bottom: 1.15rem;
+}
+.paybill-slip__head {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+  margin-bottom: .75rem; font-size: .72rem; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; color: #8FB2C9;
+}
+.paybill-slip__row {
+  display: flex; align-items: center; justify-content: space-between; gap: .8rem;
+  padding: .62rem 0; border-top: 1px solid rgba(255,255,255,.11);
+}
+.paybill-slip__label { font-size: .8rem; color: #A9C2D3; }
+.paybill-slip__sub { display: block; font-size: .72rem; color: #7C9BB0; }
+.paybill-slip__right { display: flex; align-items: center; gap: .55rem; text-align: right; }
+.paybill-slip__val {
+  font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 1.08rem; font-weight: 750; color: #fff; letter-spacing: .03em;
+}
+.paybill-slip .copy-btn {
+  padding: .24rem .5rem; border: 1px solid rgba(255,255,255,.22); border-radius: 5px;
+  color: #E2ECF3; opacity: .9; font-size: .75rem;
+}
+.paybill-slip .copy-btn:hover { background-color: rgba(255,255,255,.14); opacity: 1; }
+.paybill-slip .copy-btn.is-done { color: #7FD8A4; border-color: rgba(127,216,164,.55); }
+
+.input--code {
+  font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 1.02rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ptop__drop { animation: none; }
   .pprompt, .pprompt:hover { transition: none; transform: none; }

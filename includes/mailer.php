@@ -611,19 +611,28 @@ function mail_payment_received(array $user, array $payment)
 /** 10. Registration fee outstanding - the application is held until it clears. */
 function mail_fee_due(array $user, array $payment, array $cat)
 {
+    $payDetails = array(
+        'Programme'     => $cat['name'],
+        'Fee due'       => 'KES ' . number_format((int) $payment['amount_kes']),
+        'Reference'     => $payment['reference'],
+        'Pay from'      => msisdn_display($payment['msisdn']),
+    );
+    if (function_exists('manual_pay_enabled') && manual_pay_enabled()) {
+        $payDetails['Paybill no.']    = manual_paybill_number() . ' (' . manual_paybill_name() . ')';
+        $payDetails['Account number'] = payment_account_ref($payment);
+    }
+
     $body =
         '<p>Hello ' . e($user['full_name']) . ',</p>'
       . '<p>Your application to the <strong>' . e($cat['name']) . '</strong> programme has been '
       . 'saved, but it has not reached our clinical team yet. It is released for review as soon '
       . 'as the one-off registration fee is received.</p>'
-      . mail_detail_rows(array(
-            'Programme'     => $cat['name'],
-            'Fee due'       => 'KES ' . number_format((int) $payment['amount_kes']),
-            'Reference'     => $payment['reference'],
-            'Pay from'      => msisdn_display($payment['msisdn']),
-        ))
-      . '<p>Open your dashboard and press <em>Pay by M-Pesa</em>. A prompt appears on your own '
-      . 'handset and you confirm it with your PIN. Nothing is taken until you do.</p>'
+      . mail_detail_rows($payDetails)
+      . '<p>Open your dashboard and press <em>Pay by M-Pesa</em> for a prompt on your handset, '
+      . (function_exists('manual_pay_enabled') && manual_pay_enabled()
+          ? 'or pay manually via M-Pesa Paybill using the Business and Account numbers above and '
+            . 'enter your M-Pesa transaction code on the payment page.</p>'
+          : 'and confirm it with your PIN. Nothing is taken until you do.</p>')
       . '<p><strong>What the fee covers:</strong> processing and verification of your application '
       . 'and your initial screening appointment. It is separate from your compensation, which is '
       . 'paid to you in ' . e(CURRENCY) . ' for every approved collection. It does not guarantee '

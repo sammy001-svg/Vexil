@@ -224,7 +224,7 @@ function payment_send_push($paymentId, &$error = null)
     $ok = mpesa_stk_push($payment['msisdn'], $payment['amount_kes'], $payment['reference'],
         $desc, $out, $error);
 
-    update_row('payments', array(
+    $fields = array(
         'status'              => $ok ? 'processing' : 'failed',
         'merchant_request_id' => isset($out['merchant_request_id']) ? $out['merchant_request_id'] : null,
         'checkout_request_id' => isset($out['checkout_request_id']) ? $out['checkout_request_id'] : null,
@@ -232,7 +232,11 @@ function payment_send_push($paymentId, &$error = null)
         'result_desc'         => $ok ? null : substr((string) $error, 0, 255),
         'attempts'            => (int) $payment['attempts'] + 1,
         'updated_at'          => gmdate('Y-m-d H:i:s'),
-    ), 'id = ?', array((int) $paymentId));
+    );
+    if (column_exists('payments', 'method')) {
+        $fields['method'] = 'stk';
+    }
+    update_row('payments', $fields, 'id = ?', array((int) $paymentId));
 
     if ($ok) {
         audit('payment.push', 'payment', $paymentId, array(
@@ -268,7 +272,7 @@ function payment_mark_paid($paymentId, $receipt = null, $rawCallback = null, $ma
         return false;
     }
 
-    update_row('payments', array(
+    $fields = array(
         'status'        => 'paid',
         'mpesa_receipt' => $receipt ? substr($receipt, 0, 32) : $payment['mpesa_receipt'],
         'result_code'   => 0,
@@ -277,7 +281,15 @@ function payment_mark_paid($paymentId, $receipt = null, $rawCallback = null, $ma
         'confirmed_by'  => $manualBy ? (int) $manualBy : null,
         'raw_callback'  => $rawCallback !== null ? substr($rawCallback, 0, 8000) : $payment['raw_callback'],
         'updated_at'    => gmdate('Y-m-d H:i:s'),
-    ), 'id = ?', array((int) $paymentId));
+    );
+    // If settled via STK/waive while an unverified manual code sat on the row, release that code.
+    if (isset($payment['manual_status']) && $payment['manual_status'] === 'submitted'
+        && (!isset($payment['manual_code']) || $receipt !== $payment['manual_code'])) {
+        $fields['manual_code']   = null;
+        $fields['manual_status'] = null;
+        $fields['manual_note']   = null;
+    }
+    update_row('payments', $fields, 'id = ?', array((int) $paymentId));
 
     $user = one('SELECT * FROM users WHERE id = ?', array((int) $payment['user_id']));
 

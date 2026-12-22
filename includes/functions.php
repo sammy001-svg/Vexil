@@ -686,6 +686,8 @@ function badge_class($status)
         'awaiting_payment'  => 'badge--warn',
         'processing'        => 'badge--info',
         'queued'            => 'badge--muted',
+        'submitted'         => 'badge--warn',
+        'verified'          => 'badge--ok',
         'expired'           => 'badge--bad',
         'under_review' => 'badge--info',
         'scheduled'    => 'badge--info',
