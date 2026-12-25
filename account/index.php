@@ -98,6 +98,28 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="alert-stack"><?php render_flashes(); ?></div>
 
         <?php /* ============================================ next action === */ ?>
+        <?php $upgradeDue = (!$feeDue && function_exists('upgrade_open_for_user')) ? upgrade_open_for_user($me['id']) : null; ?>
+        <?php if ($upgradeDue): ?>
+          <div class="next-action next-action--ok">
+            <div class="next-action__icon"><?= icon('card', 22) ?></div>
+            <div class="next-action__body">
+              <div class="next-action__title">
+                Congratulations! You are approved to upgrade to <?= e($upgradeDue['to_name']) ?>
+              </div>
+              <p class="next-action__text">
+                You have been approved to move from <strong><?= e($upgradeDue['from_name']) ?></strong>
+                to <strong><?= e($upgradeDue['to_name']) ?></strong>
+                (<strong><?= e(money($upgradeDue['to_price_cents'])) ?></strong> per approved collection).
+                Top up the difference of <strong><?= e(kes($upgradeDue['difference_kes'])) ?></strong>
+                by M-Pesa Express or Paybill to unlock the higher tier immediately.
+              </p>
+            </div>
+            <a class="btn" href="<?= e(url('account/payment.php?ref=' . urlencode($upgradeDue['payment_reference']))) ?>">
+              Pay <?= e(kes($upgradeDue['difference_kes'])) ?> top-up
+            </a>
+          </div>
+        <?php endif; ?>
+
         <?php if ($feeDue): ?>
           <div class="next-action next-action--warn">
             <div class="next-action__icon"><?= icon('card', 22) ?></div>

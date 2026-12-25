@@ -108,6 +108,30 @@ if (is_post()) {
                         . ' (1 ' . e(fx_base()) . ' = KES ' . number_format($res['rate'], 2) . ').');
                 }
                 break;
+
+            case 'upgrade_approve':
+                $adminUser = current_user();
+                $res = upgrade_approve(
+                    $id,
+                    (int) input('to_category_id'),
+                    $adminUser ? (int) $adminUser['id'] : null,
+                    input('note')
+                );
+                flash('success', 'Upgrade to <strong>' . e($res['to_name'])
+                    . '</strong> approved. Donor notified by SMS and email (top-up due: <strong>'
+                    . e(kes($res['difference_kes'])) . '</strong>).');
+                break;
+
+            case 'upgrade_resend':
+                upgrade_resend_notice((int) input('upgrade_id'));
+                flash('success', 'Congratulatory upgrade SMS and email re-sent to the donor.');
+                break;
+
+            case 'upgrade_cancel':
+                $adminUser = current_user();
+                upgrade_cancel((int) input('upgrade_id'), $adminUser ? (int) $adminUser['id'] : null);
+                flash('success', 'Category upgrade cancelled.');
+                break;
         }
     } catch (Exception $ex) {
         flash('error', e($ex->getMessage()));
@@ -532,6 +556,114 @@ $completed  = (int) scalar('SELECT COUNT(*) FROM appointments WHERE user_id = ? 
         </form>
       </div>
     </div>
+
+    <?php if (upgrades_installed()):
+      $upgDonor   = one('SELECT * FROM users WHERE id = ?', array($id));
+      $openUpg    = $upgDonor ? upgrade_open_for_user($id) : null;
+      $higherCats = ($upgDonor && !$openUpg) ? upgrade_eligible_categories($upgDonor) : array();
+      $curUpgCat  = $upgDonor ? upgrade_current_category($upgDonor) : null;
+      $paidCredit = $upgDonor ? upgrade_paid_kes($upgDonor) : 0;
+      $upgHist    = upgrades_for_user($id);
+    ?>
+      <?php if ($upgDonor && $upgDonor['role'] === 'user' && (upgrade_user_is_eligible($upgDonor) || $openUpg || $upgHist)): ?>
+        <div class="panel" style="margin-top:1.4rem">
+          <div class="panel__head">
+            <h2>Category upgrade</h2>
+            <?php if ($curUpgCat): ?>
+              <span class="chip"><?= e($curUpgCat['name']) ?> &middot; Paid <?= e(kes($paidCredit)) ?></span>
+            <?php endif; ?>
+          </div>
+          <div class="panel__body">
+            <?php if ($openUpg): ?>
+              <div class="callout callout--ok" style="margin-bottom:.9rem">
+                <strong>Approved: <?= e($openUpg['from_name']) ?> &rarr; <?= e($openUpg['to_name']) ?></strong>
+                <div style="margin-top:.3rem;font-size:.88rem">
+                  Top-up due: <strong><?= e(kes($openUpg['difference_kes'])) ?></strong>
+                  (<?= e(kes($openUpg['target_fee_kes'])) ?> &minus; <?= e(kes($openUpg['paid_so_far_kes'])) ?> paid)
+                  &middot; Payment <a class="mono-sm" href="<?= e(url('admin/payments.php?q=' . urlencode((string) $openUpg['payment_reference']))) ?>"><?= e($openUpg['payment_reference']) ?></a>
+                  <?= badge($openUpg['payment_status']) ?>
+                </div>
+                <?php if (!empty($openUpg['note'])): ?>
+                  <div class="muted" style="margin-top:.3rem;font-size:.82rem"><?= e($openUpg['note']) ?></div>
+                <?php endif; ?>
+              </div>
+
+              <div class="btn-row" style="gap:.5rem">
+                <form method="post">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="action" value="upgrade_resend">
+                  <input type="hidden" name="upgrade_id" value="<?= (int) $openUpg['id'] ?>">
+                  <button class="btn btn--sm btn--outline" type="submit" data-busy="Sending...">Resend SMS &amp; email</button>
+                </form>
+                <form method="post">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="action" value="upgrade_cancel">
+                  <input type="hidden" name="upgrade_id" value="<?= (int) $openUpg['id'] ?>">
+                  <button class="btn btn--sm btn--ghost" type="submit"
+                          data-confirm="Cancel this approved upgrade and its unpaid top-up payment?">
+                    Cancel upgrade
+                  </button>
+                </form>
+              </div>
+            <?php elseif ($higherCats): ?>
+              <p class="muted" style="margin:0 0 .85rem;font-size:.88rem">
+                Approve a higher donor category directly. The donor will be notified by SMS and email
+                with congratulations and the KES difference to pay.
+              </p>
+              <form method="post" class="stack">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="upgrade_approve">
+                <div class="field" style="margin:0">
+                  <label class="label" for="donor-upg-cat">Higher category</label>
+                  <select class="select" id="donor-upg-cat" name="to_category_id" required>
+                    <?php foreach ($higherCats as $hc): ?>
+                      <option value="<?= (int) $hc['id'] ?>">
+                        <?= e($hc['name']) ?> &mdash; Top-up <?= e(kes($hc['difference_kes'])) ?>
+                        (<?= e(money_short($hc['price_cents'])) ?>/collection)
+                      </option>
+                    <?php endforeach; ?>
+                  </select>
+                </div>
+                <div class="field" style="margin:0">
+                  <label class="label" for="donor-upg-note">Note (optional)</label>
+                  <input class="input" id="donor-upg-note" name="note" maxlength="500"
+                         placeholder="Optional reason or note">
+                </div>
+                <button class="btn btn--sm" type="submit" data-busy="Approving & notifying...">
+                  Approve upgrade &amp; notify donor
+                </button>
+              </form>
+            <?php elseif (upgrade_user_is_eligible($upgDonor)): ?>
+              <p class="muted" style="margin:0;font-size:.88rem">
+                This donor is already on the highest active category (<?= e($curUpgCat ? $curUpgCat['name'] : '--') ?>).
+              </p>
+            <?php endif; ?>
+
+            <?php
+              $pastUpg = array_values(array_filter($upgHist, function ($row) {
+                  return $row['status'] !== 'approved';
+              }));
+            ?>
+            <?php if ($pastUpg): ?>
+              <div style="margin-top:1rem;padding-top:.85rem;border-top:1px solid var(--line)">
+                <div class="muted" style="font-size:.76rem;text-transform:uppercase;letter-spacing:.04em;margin-bottom:.4rem">
+                  Upgrade history
+                </div>
+                <?php foreach ($pastUpg as $pu): ?>
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:.84rem;padding:.25rem 0">
+                    <span>
+                      <?= e($pu['from_name']) ?> &rarr; <strong><?= e($pu['to_name']) ?></strong>
+                      (<?= e(kes($pu['difference_kes'])) ?>)
+                    </span>
+                    <span><?= badge($pu['status']) ?></span>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
+          </div>
+        </div>
+      <?php endif; ?>
+    <?php endif; ?>
 
     <?php $unpaidRows = fee_reminder_targets(array($id)); ?>
     <?php if ($unpaidRows):

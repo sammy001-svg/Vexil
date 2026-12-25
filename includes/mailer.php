@@ -925,6 +925,68 @@ function mail_marketer_commission(array $marketer, array $donor, array $payment,
         array('to_name' => $marketer['full_name'], 'template' => 'marketer_commission'));
 }
 
+/** 22. Congratulations email sent when an admin approves a donor for a category upgrade. */
+function mail_upgrade_approved(array $user, array $upgrade, array $fromCat, array $toCat, array $payment)
+{
+    $payUrl = url('account/payment.php?ref=' . urlencode($payment['reference']));
+    $rows   = array(
+        'Current category'  => $fromCat['name'] . ' (' . money_short($fromCat['price_cents']) . ' / collection)',
+        'Approved upgrade'  => $toCat['name'] . ' (' . money_short($toCat['price_cents']) . ' / collection)',
+        'New category fee'  => 'KES ' . number_format((int) $upgrade['target_fee_kes']),
+        'Already paid'      => 'KES ' . number_format((int) $upgrade['paid_so_far_kes']),
+        'Top-up amount due' => 'KES ' . number_format((int) $upgrade['difference_kes']),
+        'Reference'         => $payment['reference'],
+    );
+    if (function_exists('manual_pay_enabled') && manual_pay_enabled()) {
+        $rows['Paybill no.']    = manual_paybill_number() . ' (' . manual_paybill_name() . ')';
+        $rows['Account number'] = $payment['reference'];
+    }
+
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p><strong>Congratulations!</strong> You have been approved to upgrade your donor category '
+      . 'from <strong>' . e($fromCat['name']) . '</strong> to <strong>' . e($toCat['name']) . '</strong> '
+      . 'at <strong>' . e(money($toCat['price_cents'])) . '</strong> per approved collection. '
+      . 'No separate application is needed.</p>'
+      . '<p>To complete your upgrade, please top up the fee difference of '
+      . '<strong>KES ' . number_format((int) $upgrade['difference_kes']) . '</strong>.</p>'
+      . mail_detail_rows($rows)
+      . (!empty($upgrade['note'])
+            ? '<p><strong>Note from our team:</strong><br>' . nl2br(e($upgrade['note'])) . '</p>'
+            : '')
+      . '<p>Use the button below to pay by M-Pesa Express or Paybill. Your upgraded category takes '
+      . 'effect immediately once the top-up confirms.</p>'
+      . '<p style="font-size:13px;color:#5A6B7B">Direct link: <a href="' . e($payUrl) . '" style="color:#0B5D8A">'
+      . e($payUrl) . '</a></p>';
+
+    return send_mail($user['email'], 'Congratulations! Approved to upgrade to ' . $toCat['name'],
+        mail_layout('Category upgrade approved', $body,
+            array('text' => 'Pay KES ' . number_format((int) $upgrade['difference_kes']) . ' top-up', 'url' => $payUrl)),
+        array('to_name' => $user['full_name'], 'template' => 'upgrade_approved'));
+}
+
+/** 23. Confirmation email once the donor has paid their category upgrade top-up. */
+function mail_upgrade_completed(array $user, array $upgrade, array $fromCat, array $toCat, array $payment)
+{
+    $body =
+        '<p>Hello ' . e($user['full_name']) . ',</p>'
+      . '<p>Your top-up payment has been confirmed and your donor category upgrade is now active.</p>'
+      . mail_detail_rows(array(
+            'Upgraded from'    => $fromCat['name'],
+            'New category'     => $toCat['name'],
+            'New compensation' => money($toCat['price_cents']) . ' per approved collection',
+            'Top-up paid'      => 'KES ' . number_format((int) $payment['amount_kes']),
+            'M-Pesa receipt'   => $payment['mpesa_receipt'] ? $payment['mpesa_receipt'] : 'Confirmed',
+            'Reference'        => $payment['reference'],
+        ))
+      . '<p>All future approved collections are credited at your new ' . e($toCat['name']) . ' rate.</p>';
+
+    return send_mail($user['email'], 'Category upgraded to ' . $toCat['name'],
+        mail_layout('Upgrade complete', $body,
+            array('text' => 'Open your dashboard', 'url' => url('account/'))),
+        array('to_name' => $user['full_name'], 'template' => 'upgrade_completed'));
+}
+
 /** Shared two-column detail table used by several templates. */
 function mail_detail_rows(array $rows)
 {

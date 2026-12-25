@@ -12,9 +12,14 @@ $ref     = query('ref', '');
 $payment = $ref !== '' ? payment_by_reference($ref) : null;
 
 if (!$payment) {
-    // Fall back to the newest unsettled (or most recent) payment on this account.
-    $payment = one('SELECT * FROM payments WHERE user_id = ? ORDER BY id DESC LIMIT 1',
-        array((int) $me['id']));
+    // Fall back to an open payment first, then most recent settled payment, then anything else.
+    $payment = one(
+        'SELECT * FROM payments
+          WHERE user_id = ?
+          ORDER BY (status IN ("pending","processing")) DESC, (status = "paid") DESC, id DESC
+          LIMIT 1',
+        array((int) $me['id'])
+    );
 }
 
 if (!$payment || (int) $payment['user_id'] !== (int) $me['id']) {
@@ -27,6 +32,11 @@ $app        = $payment['application_id']
             ? one('SELECT * FROM applications WHERE id = ?', array((int) $payment['application_id']))
             : null;
 $accountRef = payment_account_ref($payment);
+$isUpgrade  = ($payment && $payment['purpose'] === 'upgrade');
+$upgrade    = $isUpgrade ? upgrade_find_by_payment($payment['id']) : null;
+if ($isUpgrade) {
+    $pageTitle = 'Category Upgrade Top-up';
+}
 
 // --- AJAX status poll -------------------------------------------------------
 if (query('poll', '') === '1') {
@@ -109,21 +119,29 @@ if (is_post()) {
         $outcome  = manual_payment_submit($payment['id'], $rawCode, $phone, $manualError);
 
         if ($outcome === 'verified') {
-            flash('success', '<strong>Payment verified.</strong> Your Paybill payment has been confirmed '
-                . 'with Safaricom and your application is now with our clinical team.');
+            flash('success', $isUpgrade
+                ? '<strong>Payment verified.</strong> Your category upgrade top-up has been confirmed '
+                  . 'with Safaricom and your higher tier is now active.'
+                : '<strong>Payment verified.</strong> Your Paybill payment has been confirmed '
+                  . 'with Safaricom and your application is now with our clinical team.');
             redirect('account/payment.php?ref=' . urlencode($payment['reference']));
         } elseif ($outcome === 'submitted') {
             $fresh = payment_find($payment['id']);
             flash('info', '<strong>M-Pesa code received (<code>' . e($fresh['manual_code']) . '</code>).</strong> '
-                . 'We are verifying your Paybill payment. Your application is released for review as soon as it confirms.');
+                . ($isUpgrade
+                    ? 'We are verifying your Paybill top-up. Your category upgrade activates as soon as it confirms.'
+                    : 'We are verifying your Paybill payment. Your application is released for review as soon as it confirms.'));
             redirect('account/payment.php?ref=' . urlencode($payment['reference']) . '&method=manual');
         }
 
     } elseif ($action === 'manual_recheck') {
         $forceTab = 'manual';
         if (manual_payment_recheck($payment['id'])) {
-            flash('success', '<strong>Payment verified.</strong> Safaricom confirmed your Paybill payment '
-                . 'and your application is now in review.');
+            flash('success', $isUpgrade
+                ? '<strong>Payment verified.</strong> Safaricom confirmed your Paybill payment '
+                  . 'and your category upgrade is now active.'
+                : '<strong>Payment verified.</strong> Safaricom confirmed your Paybill payment '
+                  . 'and your application is now in review.');
         } else {
             flash('info', 'Safaricom has not delivered a confirmation for this code yet. If you paid '
                 . 'moments ago, wait a minute or let our team confirm it against the statement.');
@@ -175,11 +193,13 @@ require_once __DIR__ . '/../includes/header.php';
       <div>
         <?php
         $phead = array(
-            'title' => 'Registration fee',
-            'sub'   => $category
-                ? 'One-off fee for the ' . e($category['name']) . ' programme.'
-                : 'One-off Vexil registration fee.',
-            'crumb' => 'Registration fee',
+            'title' => $isUpgrade ? 'Category upgrade top-up' : 'Registration fee',
+            'sub'   => $isUpgrade && $upgrade
+                ? 'Fee difference to upgrade from ' . e($upgrade['from_name']) . ' to ' . e($upgrade['to_name']) . '.'
+                : ($category
+                    ? 'One-off fee for the ' . e($category['name']) . ' programme.'
+                    : 'One-off Vexil registration fee.'),
+            'crumb' => $isUpgrade ? 'Category upgrade' : 'Registration fee',
             'meta'  => array(
                 '<span class="chip">' . icon('card', 14) . ' ' . e($accountRef) . '</span>',
                 '<span class="chip">Paid in KES by M-Pesa</span>',
@@ -202,8 +222,15 @@ require_once __DIR__ . '/../includes/header.php';
         <?php if ($settled): ?>
 
           <div class="alert alert--success">
-            <strong>Payment received.</strong> Thank you &mdash; your application is now with our
-            clinical team. A receipt has been emailed to <?= e($me['email']) ?>.
+            <?php if ($isUpgrade && $upgrade): ?>
+              <strong>Upgrade payment received.</strong> Thank you &mdash; you are now upgraded to the
+              <strong><?= e($upgrade['to_name']) ?></strong> category
+              (<strong><?= e(money($upgrade['to_price_cents'])) ?></strong> per approved collection).
+              A confirmation receipt has been emailed to <?= e($me['email']) ?>.
+            <?php else: ?>
+              <strong>Payment received.</strong> Thank you &mdash; your application is now with our
+              clinical team. A receipt has been emailed to <?= e($me['email']) ?>.
+            <?php endif; ?>
           </div>
 
           <div class="panel">
@@ -236,7 +263,12 @@ require_once __DIR__ . '/../includes/header.php';
             <span class="session-card__label">Amount due</span>
             <div class="session-card__date"><?= e(kes($payment['amount_kes'])) ?></div>
             <div class="session-card__where">
-              <?= $category ? e($category['name']) . ' registration fee' : 'Registration fee' ?>
+              <?php if ($isUpgrade && $upgrade): ?>
+                Upgrade top-up: <?= e($upgrade['from_name']) ?> &rarr; <?= e($upgrade['to_name']) ?>
+                (<?= e(kes($upgrade['target_fee_kes'])) ?> &minus; <?= e(kes($upgrade['paid_so_far_kes'])) ?> paid)
+              <?php else: ?>
+                <?= $category ? e($category['name']) . ' registration fee' : 'Registration fee' ?>
+              <?php endif; ?>
               &middot; Account reference <code class="mono"><?= e($accountRef) ?></code>
             </div>
           </div>
@@ -508,33 +540,55 @@ require_once __DIR__ . '/../includes/header.php';
 
             <div>
               <div class="panel mb-2">
-                <div class="panel__head"><h2>What this fee is</h2></div>
-                <div class="panel__body">
-                  <p style="font-size:.93rem">
-                    A one-off registration fee covering processing and verification of your
-                    application and your initial screening appointment. Each programme has its
-                    own fee.
-                  </p>
-                  <p style="font-size:.93rem">
-                    It is <strong>separate from your compensation</strong>. If approved, you are
-                    paid
-                    <?php if ($category): ?>
-                      <strong><?= e(money($category['price_cents'])) ?></strong> per approved
-                      collection, in <?= e(CURRENCY) ?>.
-                    <?php else: ?>
-                      per approved collection, in <?= e(CURRENCY) ?>.
-                    <?php endif; ?>
-                  </p>
-                  <?php if ($category && (int) $category['price_cents'] > 0): ?>
+                <?php if ($isUpgrade && $upgrade): ?>
+                  <div class="panel__head"><h2>Upgrade breakdown</h2></div>
+                  <div class="panel__body">
+                    <p style="font-size:.93rem">
+                      You have been approved to upgrade from <strong><?= e($upgrade['from_name']) ?></strong>
+                      to <strong><?= e($upgrade['to_name']) ?></strong>. You pay only the fee difference between
+                      your new category and what you have already paid.
+                    </p>
+                    <dl class="definition" style="margin:.6rem 0 .8rem">
+                      <dt>Current category</dt><dd><?= e($upgrade['from_name']) ?></dd>
+                      <dt>Approved category</dt><dd><strong><?= e($upgrade['to_name']) ?></strong></dd>
+                      <dt>Full <?= e($upgrade['to_name']) ?> fee</dt><dd><?= e(kes($upgrade['target_fee_kes'])) ?></dd>
+                      <dt>Already paid</dt><dd>&minus; <?= e(kes($upgrade['paid_so_far_kes'])) ?></dd>
+                      <dt>Top-up due now</dt><dd><strong><?= e(kes($upgrade['difference_kes'])) ?></strong></dd>
+                      <dt>New rate</dt><dd><strong><?= e(money($upgrade['to_price_cents'])) ?></strong> per collection</dd>
+                    </dl>
                     <div class="callout callout--ok" style="font-size:.88rem">
-                      One approved collection pays <?= e(money($category['price_cents'])) ?>,
-                      which is more than this fee.
+                      Once this top-up is received, your category upgrades immediately without a new application.
                     </div>
-                  <?php endif; ?>
-                  <p class="hint mt-2">
-                    <?= e(setting('fee_currency_note', '')) ?>
-                  </p>
-                </div>
+                  </div>
+                <?php else: ?>
+                  <div class="panel__head"><h2>What this fee is</h2></div>
+                  <div class="panel__body">
+                    <p style="font-size:.93rem">
+                      A one-off registration fee covering processing and verification of your
+                      application and your initial screening appointment. Each programme has its
+                      own fee.
+                    </p>
+                    <p style="font-size:.93rem">
+                      It is <strong>separate from your compensation</strong>. If approved, you are
+                      paid
+                      <?php if ($category): ?>
+                        <strong><?= e(money($category['price_cents'])) ?></strong> per approved
+                        collection, in <?= e(CURRENCY) ?>.
+                      <?php else: ?>
+                        per approved collection, in <?= e(CURRENCY) ?>.
+                      <?php endif; ?>
+                    </p>
+                    <?php if ($category && (int) $category['price_cents'] > 0): ?>
+                      <div class="callout callout--ok" style="font-size:.88rem">
+                        One approved collection pays <?= e(money($category['price_cents'])) ?>,
+                        which is more than this fee.
+                      </div>
+                    <?php endif; ?>
+                    <p class="hint mt-2">
+                      <?= e(setting('fee_currency_note', '')) ?>
+                    </p>
+                  </div>
+                <?php endif; ?>
               </div>
 
               <div class="panel">

@@ -23,6 +23,9 @@ $tier   = $me['category_id'] ? category_find($me['category_id']) : null;
 // looking at "fee due" for ever, because the failed first attempt never goes
 // away.
 $feeDue = $app && $app['status'] === 'awaiting_payment';
+$upgradeDue = (!$feeDue && function_exists('upgrade_open_for_user'))
+    ? upgrade_open_for_user($me['id'])
+    : null;
 
 $sideBal = balances($me['id']);
 $sideRef = referrals_open() ? referral_stats($me['id']) : null;
@@ -48,6 +51,7 @@ $navGroups = array(
     'Money' => array_values(array_filter(array(
         array('wallet.php',      'Wallet',           'money',    0),
         $feeDue ? array('payment.php', 'Registration fee', 'card', 1) : null,
+        (!$feeDue && $upgradeDue) ? array('payment.php', 'Category upgrade', 'card', 1) : null,
         array('statement.php',   'Statement',        'print',    0),
         $sideRef !== null ? array('referrals.php', 'Refer a friend', 'users', 0) : null,
     ))),
@@ -120,6 +124,15 @@ $here = current_page();
       <span class="pprompt__text">
         <strong>Registration fee due</strong>
         <span>Your application reaches review once it is paid.</span>
+      </span>
+      <span class="pprompt__go" aria-hidden="true">&rsaquo;</span>
+    </a>
+  <?php elseif ($upgradeDue): ?>
+    <a class="pprompt pprompt--due" href="<?= e(url('account/payment.php?ref=' . urlencode($upgradeDue['payment_reference']))) ?>">
+      <span class="pprompt__icon"><?= icon('card', 16) ?></span>
+      <span class="pprompt__text">
+        <strong>Upgrade to <?= e($upgradeDue['to_name']) ?> approved</strong>
+        <span>Pay <?= e(kes($upgradeDue['difference_kes'])) ?> top-up to activate.</span>
       </span>
       <span class="pprompt__go" aria-hidden="true">&rsaquo;</span>
     </a>

@@ -356,7 +356,14 @@ $unmatched = $hasManual ? c2b_unmatched(50) : array();
                     </div>
                   </div>
                 </td>
-                <td><?= e($r['category_name'] ? $r['category_name'] : '--') ?></td>
+                <td>
+                  <?= e($r['category_name'] ? $r['category_name'] : '--') ?>
+                  <?php if ($r['purpose'] === 'upgrade'): ?>
+                    <span class="chip" style="margin-left:.3rem">Upgrade</span>
+                  <?php elseif ($r['purpose'] === 'rebooking'): ?>
+                    <span class="chip" style="margin-left:.3rem">Rebooking</span>
+                  <?php endif; ?>
+                </td>
                 <td class="mono-sm">
                   <span class="chip"><?= $isManual ? 'Paybill' : 'STK Push' ?></span>
                   <span class="table__sub"><?= e(msisdn_display($mPhone ? $mPhone : $r['msisdn'])) ?></span>

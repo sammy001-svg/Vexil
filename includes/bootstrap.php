@@ -92,6 +92,7 @@ require_once __DIR__ . '/profile.php';
 require_once __DIR__ . '/payments.php';
 require_once __DIR__ . '/manual_pay.php';
 require_once __DIR__ . '/marketers.php';
+require_once __DIR__ . '/upgrades.php';
 require_once __DIR__ . '/fx.php';
 require_once __DIR__ . '/fee_reminders.php';
 

@@ -14,6 +14,7 @@ $pageSubtitle = isset($pageSubtitle) ? $pageSubtitle : '';
 $siteName     = setting('site_name', APP_NAME);
 
 $pendingApps  = (int) scalar('SELECT COUNT(*) FROM applications WHERE status IN ("pending","under_review")', array(), 0);
+$openUpgrades = function_exists('upgrades_open_count') ? upgrades_open_count() : 0;
 $pendingPays  = (int) scalar('SELECT COUNT(*) FROM payouts WHERE status IN ("requested","approved")', array(), 0);
 $unreadMsgs   = (int) scalar('SELECT COUNT(*) FROM contact_messages WHERE is_read = 0', array(), 0);
 $todaySessions= (int) scalar('SELECT COUNT(*) FROM appointments WHERE status = "scheduled" AND session_date = CURDATE()', array(), 0);
@@ -30,6 +31,7 @@ $navGroups = array(
     'Donor management' => array(
         array('applications.php', 'Applications',  $pendingApps),
         array('donors.php',       'Donors',        0),
+        array('upgrades.php',     'Category Upgrades', $openUpgrades),
         array('marketers.php',    'Marketers',     0),
         array('sessions.php',     'Collection Sessions', $todaySessions),
     ),

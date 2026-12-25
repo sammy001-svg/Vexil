@@ -667,6 +667,19 @@ function sms_text_marketer_commission($commKes, $donorName, $availCents)
         sms_brand(), sms_kes($commKes), sms_firstname($donorName) . "'s", money($availCents), sms_shortlink('marketer/wallet.php'));
 }
 
+function sms_text_upgrade_approved($fullName, $toCategoryName, $newRateText, $topUpKes, $payRef)
+{
+    return sprintf('%s: Congratulations %s! You are approved to upgrade to %s (%s/collection). Top up KES %s to activate: %s',
+        sms_brand(), sms_firstname($fullName), $toCategoryName, $newRateText,
+        sms_kes($topUpKes), sms_shortlink('account/payment.php?ref=' . urlencode($payRef)));
+}
+
+function sms_text_upgrade_completed($fullName, $toCategoryName, $paidKesText, $newRateText)
+{
+    return sprintf('%s: Welcome to %s, %s! Your %s top-up is confirmed (%s/collection). Details in your dashboard.',
+        sms_brand(), $toCategoryName, sms_firstname($fullName), $paidKesText, $newRateText);
+}
+
 /**
  * Shillings for an SMS body. Accepts an int, a numeric string, or an already
  * formatted "KES 5,000", because a caller passing the display form is an easy

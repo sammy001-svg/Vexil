@@ -218,7 +218,8 @@ function payment_send_push($paymentId, &$error = null)
     }
 
     $category = $payment['category_id'] ? category_find($payment['category_id']) : null;
-    $desc = $category ? ($category['name'] . ' registration') : 'Vexil registration fee';
+    $noun = $payment['purpose'] === 'upgrade' ? 'upgrade' : 'registration';
+    $desc = $category ? ($category['name'] . ' ' . $noun) : ('Vexil ' . $noun . ' fee');
 
     $out = array();
     $ok = mpesa_stk_push($payment['msisdn'], $payment['amount_kes'], $payment['reference'],
@@ -293,31 +294,35 @@ function payment_mark_paid($paymentId, $receipt = null, $rawCallback = null, $ma
 
     $user = one('SELECT * FROM users WHERE id = ?', array((int) $payment['user_id']));
 
-    if ($user) {
-        notify($user['id'], 'Registration fee received',
-            kes($payment['amount_kes']) . ' received'
-            . ($receipt ? ', M-Pesa receipt ' . $receipt : '') . '.',
-            'application.php', 'money');
+    if ($payment['purpose'] === 'upgrade' && function_exists('upgrade_complete_payment')) {
+        upgrade_complete_payment($paymentId);
+    } else {
+        if ($user) {
+            notify($user['id'], 'Registration fee received',
+                kes($payment['amount_kes']) . ' received'
+                . ($receipt ? ', M-Pesa receipt ' . $receipt : '') . '.',
+                'application.php', 'money');
 
-        if (sms_wants('payment')) {
-            sms_user($user, sms_text_payment_received($payment['amount_kes'],
-                $receipt ? $receipt : $payment['reference']), 'payment_received');
+            if (sms_wants('payment')) {
+                sms_user($user, sms_text_payment_received($payment['amount_kes'],
+                    $receipt ? $receipt : $payment['reference']), 'payment_received');
+            }
+
+            mail_payment_received($user, payment_find($paymentId));
         }
 
-        mail_payment_received($user, payment_find($paymentId));
-    }
-
-    // Release the application into the review queue.
-    if ($payment['application_id']) {
-        $app = one('SELECT * FROM applications WHERE id = ?', array((int) $payment['application_id']));
-        if ($app && $app['status'] === 'awaiting_payment') {
-            application_activate($payment['application_id']);
+        // Release the application into the review queue.
+        if ($payment['application_id']) {
+            $app = one('SELECT * FROM applications WHERE id = ?', array((int) $payment['application_id']));
+            if ($app && $app['status'] === 'awaiting_payment') {
+                application_activate($payment['application_id']);
+            }
         }
-    }
 
-    // Credit referring marketer (30% of registration fee) when settled with real payment.
-    if (function_exists('marketer_credit_registration')) {
-        marketer_credit_registration($paymentId);
+        // Credit referring marketer (30% of registration fee) when settled with real payment.
+        if (function_exists('marketer_credit_registration')) {
+            marketer_credit_registration($paymentId);
+        }
     }
 
     audit('payment.paid', 'payment', $paymentId, array(
@@ -351,7 +356,10 @@ function payment_mark_failed($paymentId, $resultCode, $resultDesc, $rawCallback 
 
     $user = one('SELECT * FROM users WHERE id = ?', array((int) $payment['user_id']));
     if ($user) {
-        notify($user['id'], 'Registration fee not completed', $text,
+        $failTitle = $payment['purpose'] === 'upgrade'
+            ? 'Category upgrade payment not completed'
+            : 'Registration fee not completed';
+        notify($user['id'], $failTitle, $text,
             'payment.php?ref=' . $payment['reference'], 'alert');
 
         if (sms_wants('payment')) {
