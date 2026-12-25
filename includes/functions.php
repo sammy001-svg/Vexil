@@ -763,3 +763,82 @@ function render_pagination(array $p, $baseFile = null)
     }
     echo '</nav>';
 }
+
+// ---------------------------------------------------------------------------
+// Floating WhatsApp chat link
+// ---------------------------------------------------------------------------
+
+/**
+ * Normalise a WhatsApp phone number to international digits with no '+' or
+ * punctuation (the format https://wa.me/<digits> expects).
+ * Returns null when blank or not a plausible 8-15 digit international number.
+ */
+function whatsapp_normalize($raw)
+{
+    $raw = trim((string) $raw);
+    if ($raw === '') {
+        return null;
+    }
+    if (function_exists('msisdn')) {
+        $ke = msisdn($raw);
+        if ($ke !== null) {
+            return $ke;
+        }
+    }
+    $digits = preg_replace('/\D/', '', $raw);
+    if (strpos($digits, '00') === 0) {
+        $digits = substr($digits, 2);
+    }
+    if ($digits === '' || $digits[0] === '0') {
+        return null;
+    }
+    return (strlen($digits) >= 8 && strlen($digits) <= 15) ? $digits : null;
+}
+
+/** Configured WhatsApp number (digits only), or null when not set. */
+function whatsapp_number()
+{
+    return whatsapp_normalize(setting('whatsapp_number', ''));
+}
+
+/** Build the https://wa.me/<digits> link when a WhatsApp number is configured. */
+function whatsapp_url($message = null)
+{
+    $num = whatsapp_number();
+    if ($num === null) {
+        return null;
+    }
+    $url = 'https://wa.me/' . rawurlencode($num);
+    $msg = $message !== null ? trim((string) $message) : trim((string) setting('whatsapp_message', ''));
+    if ($msg !== '') {
+        $url .= '?text=' . rawurlencode($msg);
+    }
+    return $url;
+}
+
+/** Starter questions displayed inside the floating WhatsApp quick-chat box. */
+function whatsapp_questions()
+{
+    $defaults = array(
+        'How do I register and apply as a donor?',
+        'What are the donor categories and payment rates?',
+        'I need help with my registration fee payment.',
+        'When and where are screening and collection sessions?',
+    );
+    $raw = trim((string) setting('whatsapp_questions', ''));
+    if ($raw === '') {
+        return $defaults;
+    }
+    $lines = preg_split('/\R+/', $raw);
+    $out   = array();
+    foreach ($lines as $line) {
+        $q = trim((string) $line);
+        if ($q !== '') {
+            $out[] = $q;
+        }
+        if (count($out) >= 6) {
+            break;
+        }
+    }
+    return $out ? $out : $defaults;
+}

@@ -2436,14 +2436,257 @@ body.modal-open { overflow: hidden; }
   font-size: 1.02rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase;
 }
 
+/* ===================== FLOATING WHATSAPP CHAT ============================== */
+.wa-widget {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 88;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+.wa-widget > * { pointer-events: auto; }
+
+.wa-float {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  height: 50px;
+  padding: 0 1.05rem 0 .8rem;
+  border-radius: 999px;
+  background-color: #25D366;
+  color: #fff;
+  font-weight: 600;
+  font-size: .9rem;
+  line-height: 1;
+  text-decoration: none;
+  box-shadow: 0 8px 22px rgba(12, 43, 62, .22);
+  transition: transform .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+.wa-float:hover,
+.wa-float:focus-visible {
+  background-color: #1EBE5D;
+  color: #fff;
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(12, 43, 62, .28);
+}
+.wa-float__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.wa-float__label { white-space: nowrap; }
+
+.wa-dialog {
+  width: min(350px, calc(100vw - 28px));
+  max-height: calc(100vh - 140px);
+  display: flex;
+  flex-direction: column;
+  background-color: #fff;
+  border: 1px solid var(--line, #DCE4EA);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 18px 42px rgba(12, 43, 62, .22);
+  animation: waSlideUp .18s ease-out;
+}
+.wa-dialog[hidden] { display: none; }
+@keyframes waSlideUp {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.wa-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .85rem 1rem;
+  background-color: #075E54;
+  color: #fff;
+}
+.wa-dialog__brand {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0;
+}
+.wa-dialog__avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: #25D366;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.wa-dialog__title {
+  display: block;
+  font-size: .95rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.wa-dialog__sub {
+  display: block;
+  font-size: .76rem;
+  color: rgba(255, 255, 255, .86);
+}
+.wa-dialog__close {
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, .88);
+  font-size: 1.45rem;
+  line-height: 1;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.wa-dialog__close:hover,
+.wa-dialog__close:focus-visible {
+  background-color: rgba(255, 255, 255, .16);
+  color: #fff;
+}
+
+.wa-dialog__body {
+  padding: .9rem 1rem 1rem;
+  background-color: #F4F7F5;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+.wa-dialog__bubble {
+  background-color: #fff;
+  border: 1px solid #E2E9E4;
+  border-radius: 4px 12px 12px 12px;
+  padding: .7rem .85rem;
+  font-size: .86rem;
+  line-height: 1.45;
+  color: var(--ink, #172B3A);
+  box-shadow: 0 1px 2px rgba(12, 43, 62, .05);
+}
+.wa-dialog__questions {
+  display: flex;
+  flex-direction: column;
+  gap: .42rem;
+}
+.wa-dialog__q {
+  text-align: left;
+  width: 100%;
+  padding: .52rem .75rem;
+  border-radius: 9px;
+  border: 1px solid #D5E2DA;
+  background-color: #fff;
+  color: #0B4F46;
+  font-size: .82rem;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: border-color .14s ease, background-color .14s ease;
+}
+.wa-dialog__q:hover,
+.wa-dialog__q:focus-visible {
+  border-color: #25D366;
+  background-color: #ECFBF2;
+}
+.wa-dialog__q.is-selected {
+  border-color: #128C7E;
+  background-color: #E3F7EB;
+  font-weight: 600;
+}
+
+.wa-dialog__compose {
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+  padding-top: .2rem;
+}
+.wa-dialog__label {
+  font-size: .74rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  color: var(--muted, #5A6B78);
+}
+.wa-dialog__input {
+  width: 100%;
+  border: 1px solid var(--line, #DCE4EA);
+  border-radius: 8px;
+  padding: .55rem .7rem;
+  font: inherit;
+  font-size: .86rem;
+  line-height: 1.4;
+  resize: vertical;
+  background-color: #fff;
+  color: var(--ink, #172B3A);
+}
+.wa-dialog__input:focus {
+  outline: 2px solid rgba(37, 211, 102, .35);
+  border-color: #128C7E;
+}
+.wa-dialog__send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  width: 100%;
+  padding: .68rem 1rem;
+  border-radius: 8px;
+  background-color: #25D366;
+  color: #fff;
+  font-weight: 650;
+  font-size: .88rem;
+  text-decoration: none;
+  transition: background-color .15s ease;
+}
+.wa-dialog__send:hover,
+.wa-dialog__send:focus-visible {
+  background-color: #1EBE5D;
+  color: #fff;
+  text-decoration: none;
+}
+
+@media (max-width: 860px) {
+  .wa-widget {
+    right: 14px;
+    bottom: 16px;
+  }
+  body:has(.appbar) .wa-widget {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+  .wa-dialog { max-height: calc(100vh - 170px); }
+  .wa-float {
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    justify-content: center;
+  }
+  .wa-float__label { display: none; }
+}
+@media (max-width: 860px) and (display-mode: standalone) {
+  body:has(.appbar) .wa-widget {
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ptop__drop { animation: none; }
-  .pprompt, .pprompt:hover { transition: none; transform: none; }
+  .ptop__drop, .wa-dialog { animation: none; }
+  .pprompt, .pprompt:hover, .wa-float, .wa-float:hover { transition: none; transform: none; }
 }
 
 /* Print */
 @media print {
-  .appbar, .carousel__nav, .copy-btn { display: none !important; }
+  .appbar, .carousel__nav, .copy-btn, .wa-widget, .wa-float, .wa-dialog { display: none !important; }
   .wcard { box-shadow: none; transform: none !important; }
   .topbar, .site-header, .site-footer, .side, .nav-toggle, .cta-band,
   .next-action, .phead__actions, .no-print { display: none !important; }

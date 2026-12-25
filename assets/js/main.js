@@ -542,6 +542,92 @@
     });
   }
 
+  function initWhatsAppChat() {
+    var widget = document.querySelector('[data-wa-widget]');
+    if (!widget) { return; }
+
+    var toggle   = widget.querySelector('[data-wa-toggle]');
+    var dialog   = document.getElementById('wa-chat-dialog');
+    var closeBtn = widget.querySelector('[data-wa-close]');
+    var input    = widget.querySelector('[data-wa-input]');
+    var sendLink = widget.querySelector('[data-wa-send]');
+    var presets  = widget.querySelectorAll('[data-wa-question]');
+    if (!toggle || !dialog || !sendLink) { return; }
+
+    var baseUrl  = widget.getAttribute('data-wa-base') || '';
+    var fallback = widget.getAttribute('data-wa-fallback') || '';
+
+    function syncHref() {
+      var text = input ? input.value.trim() : '';
+      if (!text) { text = fallback; }
+      sendLink.setAttribute('href', text ? (baseUrl + '?text=' + encodeURIComponent(text)) : baseUrl);
+    }
+
+    function setOpen(open) {
+      dialog.hidden = !open;
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        syncHref();
+        if (input) { window.setTimeout(function () { input.focus(); }, 20); }
+      }
+    }
+
+    toggle.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      setOpen(dialog.hidden);
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        setOpen(false);
+        toggle.focus();
+      });
+    }
+
+    Array.prototype.forEach.call(presets, function (btn) {
+      btn.addEventListener('click', function () {
+        Array.prototype.forEach.call(presets, function (b) { b.classList.remove('is-selected'); });
+        btn.classList.add('is-selected');
+        if (input) {
+          input.value = btn.getAttribute('data-wa-question') || '';
+          input.focus();
+        }
+        syncHref();
+      });
+    });
+
+    if (input) {
+      input.addEventListener('input', function () {
+        Array.prototype.forEach.call(presets, function (b) {
+          var q = b.getAttribute('data-wa-question') || '';
+          b.classList.toggle('is-selected', input.value.trim() === q);
+        });
+        syncHref();
+      });
+      input.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' && !ev.shiftKey) {
+          ev.preventDefault();
+          syncHref();
+          sendLink.click();
+        }
+      });
+    }
+
+    document.addEventListener('click', function (ev) {
+      if (!dialog.hidden && !widget.contains(ev.target)) {
+        setOpen(false);
+      }
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && !dialog.hidden) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+
+    syncHref();
+  }
+
   /* ------------------------------------------------------- bootstrap ---- */
   function ready(fn) {
     if (document.readyState !== 'loading') { fn(); }
@@ -567,5 +653,6 @@
     initWithdrawModal();
     initDismissible();
     initPortalTabs();
+    initWhatsAppChat();
   });
 }());

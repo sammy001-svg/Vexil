@@ -14,6 +14,11 @@ $fields = array(
         'address_us'       => array('United States address', 'textarea'),
         'address_ke'       => array('Kenya address', 'textarea'),
     ),
+    'WhatsApp floating chat' => array(
+        'whatsapp_number'    => array('WhatsApp number', 'text'),
+        'whatsapp_message'   => array('Pre-filled greeting message (optional)', 'text'),
+        'whatsapp_questions' => array('Quick starter questions shown in chat dialog (one per line)', 'textarea'),
+    ),
     'Collection suite' => array(
         'collection_facility'  => array('Facility name', 'text'),
         'collection_city'      => array('City', 'text'),
@@ -61,9 +66,18 @@ if (is_post()) {
     require_admin();
     csrf_verify();
 
+    $waRaw  = trim((string) input('whatsapp_number'));
+    $waNorm = $waRaw !== '' ? whatsapp_normalize($waRaw) : '';
+    if ($waRaw !== '' && $waNorm === null) {
+        flash('error', 'Enter a valid WhatsApp number including country code (for example +254 712 345 678 or 0712 345 678), or leave it blank to hide the floating WhatsApp button.');
+        redirect('admin/settings.php');
+    }
+
     foreach ($fields as $group) {
         foreach ($group as $key => $meta) {
-            if ($meta[1] === 'toggle') {
+            if ($key === 'whatsapp_number') {
+                setting_set($key, $waNorm);
+            } elseif ($meta[1] === 'toggle') {
                 setting_set($key, input($key) !== '' ? '1' : '0');
             } elseif ($meta[1] === 'money') {
                 $cents = (int) round(((float) str_replace(',', '', input($key))) * 100);
@@ -130,7 +144,10 @@ foreach ($fields as $group) {
 
                 <?php elseif ($meta[1] === 'textarea'): ?>
                   <label class="label" for="<?= e($key) ?>"><?= e($meta[0]) ?></label>
-                  <textarea class="textarea" id="<?= e($key) ?>" name="<?= e($key) ?>" rows="3"><?= e($values[$key]) ?></textarea>
+                  <textarea class="textarea" id="<?= e($key) ?>" name="<?= e($key) ?>" rows="<?= $key === 'whatsapp_questions' ? 4 : 3 ?>"<?= $key === 'whatsapp_questions' ? ' placeholder="' . e("How do I register and apply as a donor?\nWhat are the donor categories and payment rates?\nI need help with my registration fee payment.") . '"' : '' ?>><?= e($values[$key]) ?></textarea>
+                  <?php if ($key === 'whatsapp_questions'): ?>
+                    <span class="hint">Visitors see these clickable questions when they open the floating WhatsApp dialog (leave blank to use default donor questions).</span>
+                  <?php endif; ?>
 
                 <?php elseif ($meta[1] === 'number'): ?>
                   <label class="label" for="<?= e($key) ?>"><?= e($meta[0]) ?></label>
@@ -169,7 +186,17 @@ foreach ($fields as $group) {
                 <?php else: ?>
                   <label class="label" for="<?= e($key) ?>"><?= e($meta[0]) ?></label>
                   <input class="input" type="<?= e($meta[1]) ?>" id="<?= e($key) ?>" name="<?= e($key) ?>"
-                         value="<?= e($values[$key]) ?>">
+                         value="<?= e($values[$key]) ?>"
+                         <?php if ($key === 'whatsapp_number'): ?>placeholder="e.g. +254 712 345 678 or 0712 345 678" inputmode="tel"<?php elseif ($key === 'whatsapp_message'): ?>placeholder="Hello, I would like to enquire about Vexil."<?php endif; ?>>
+                  <?php if ($key === 'whatsapp_number'): ?>
+                    <span class="hint">
+                      Used solely for the floating WhatsApp chat button on the website &mdash; never
+                      displayed as a public contact telephone number. Include country code (digits or
+                      local Kenyan format like <code>0712 345 678</code>). Leave blank to hide the button.
+                    </span>
+                  <?php elseif ($key === 'whatsapp_message'): ?>
+                    <span class="hint">Optional greeting pre-filled in WhatsApp when a user taps the button.</span>
+                  <?php endif; ?>
                 <?php endif; ?>
               </div>
             <?php endforeach; ?>
